@@ -455,6 +455,49 @@ QMenu#v3KayitSagTikMenusu {{
     padding:7px; border-radius:10px;
 }}
 
+/* ---- V3 pasif parsel ve rapor ayarları */
+QLabel#v3PasifBaslik, QLabel#v3RaporBaslik {{
+    color:{t['METIN']}; font-size:19px; font-weight:700; padding-bottom:2px;
+}}
+QLabel#v3PasifAciklama, QLabel#v3RaporAciklama {{
+    color:{t['SOLUK']}; padding-bottom:5px;
+}}
+QFrame#v3PasifAracCubugu {{
+    background:{t['BASLIK']}; border:1px solid {t['KENAR']}; border-radius:11px;
+}}
+QLabel#v3PasifEtiket, QLabel#v3RaporEtiket {{
+    color:{t['METIN']}; font-weight:600;
+}}
+QLineEdit#v3PasifArama, QLineEdit#v3RaporAlani {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:7px 10px; min-height:23px;
+}}
+QLineEdit#v3PasifArama:focus, QLineEdit#v3RaporAlani:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QLabel#v3PasifIpucu {{
+    color:{t['SOLUK']}; font-size:11px;
+}}
+QLabel#v3PasifSayac {{
+    color:{t['VURGU_K']}; background:{t['SEC']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:6px 11px; font-weight:700;
+}}
+QCheckBox#v3PasifOnayFiltresi, QCheckBox#v3RaporImza {{
+    color:{t['METIN']}; font-weight:600; spacing:8px;
+}}
+QTableWidget#v3PasifTablo {{
+    border-radius:11px; alternate-background-color:{t['BASLIK']};
+}}
+QDialog#v3RaporAyar QGroupBox#v3RaporGrup {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:11px; margin-top:13px; padding:10px;
+}}
+QDialog#v3RaporAyar QGroupBox#v3RaporGrup::title {{
+    color:{t['VURGU_K']}; font-weight:700; padding:0px 7px;
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
