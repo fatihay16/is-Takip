@@ -17,7 +17,7 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGui
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu)
+                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsPolygonItem, QGraphicsTextItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1287,6 +1287,254 @@ class ParselHaritaAlani(QWidget):
 
 
 
+
+
+class KayitliParselSekli(QGraphicsPolygonItem):
+    """Haritadaki parsel: tıklanınca kayıt bilgilerini ana pencereye bildirir."""
+    def __init__(self, polygon, kayit, renk, callback):
+        super().__init__(polygon)
+        self.kayit = kayit
+        self.callback = callback
+        self.setBrush(QBrush(QColor(renk[0])))
+        self.setPen(QPen(QColor(renk[1]), 0))
+        self.setFlag(QGraphicsPolygonItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setToolTip(f"{kayit.get('mahalle','')} • {kayit.get('ada','')}/{kayit.get('parsel','')}")
+
+    def mousePressEvent(self, event):
+        self.callback(self.kayit)
+        super().mousePressEvent(event)
+
+
+class KayitliParsellerHaritasi(QDialog):
+    """Yalnızca yerel SQLite verisindeki kayıtlı geometrileri gösterir; ağ/TKGM isteği yapmaz."""
+    DURUM_RENK = {
+        "Aktif": ("#DDF3E3", "#23834A"),
+        "Pasif": ("#FCE6D5", "#C66A25"),
+        "Bekliyor": ("#E8EDF3", "#778493"),
+        "Belirsiz": ("#E8EDF3", "#778493"),
+        "Hata": ("#F8DEDE", "#B94141"),
+    }
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Kayıtlı Parseller Haritası")
+        self.resize(1180, 780)
+        self.setMinimumSize(820, 560)
+        self.kayitlar = []
+        self.gosterilen = []
+        self._verileri_oku()
+        ana = QVBoxLayout(self)
+        ust = QHBoxLayout()
+        baslik = QLabel("Kayıtlı Parseller")
+        baslik.setStyleSheet("font-size:15pt;font-weight:700;")
+        ust.addWidget(baslik)
+        self.sayac = QLabel()
+        ust.addWidget(self.sayac)
+        ust.addStretch(1)
+        self.ara = QLineEdit()
+        self.ara.setPlaceholderText("Mahalle, ada veya parsel ara...")
+        self.ara.setClearButtonEnabled(True)
+        self.ara.setMaximumWidth(300)
+        self.ara.textChanged.connect(self.filtrele)
+        ust.addWidget(self.ara)
+        self.durum = QComboBox()
+        self.durum.addItem("Tüm durumlar", "tum")
+        for x in ("Aktif", "Pasif", "Bekliyor", "Belirsiz", "Hata"):
+            self.durum.addItem(x, x)
+        self.durum.currentIndexChanged.connect(self.filtrele)
+        ust.addWidget(self.durum)
+        ana.addLayout(ust)
+        govde = QSplitter(Qt.Orientation.Horizontal)
+        self.sahne = QGraphicsScene(self)
+        self.harita = QGraphicsView(self.sahne)
+        self.harita.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.harita.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.harita.setBackgroundBrush(QColor("#F5F7FA"))
+        govde.addWidget(self.harita)
+        yan = QWidget()
+        yan_ly = QVBoxLayout(yan)
+        self.detay_baslik = QLabel("Parsel seçin")
+        self.detay_baslik.setStyleSheet("font-size:12pt;font-weight:700;")
+        yan_ly.addWidget(self.detay_baslik)
+        self.detay = QLabel("Haritada bir parsele tıklayarak kayıt bilgilerini görüntüleyin.")
+        self.detay.setWordWrap(True)
+        self.detay.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.detay.setAlignment(Qt.AlignmentFlag.AlignTop)
+        yan_ly.addWidget(self.detay, 1)
+        ac = QPushButton("Haritayı tüm parsellere sığdır")
+        ac.clicked.connect(self.harita_sigdir)
+        yan_ly.addWidget(ac)
+        govde.addWidget(yan)
+        govde.setStretchFactor(0, 1)
+        govde.setSizes([900, 260])
+        ana.addWidget(govde, 1)
+        aciklama = QLabel("Yalnızca bu bilgisayardaki parsel_kayitlari.db içinde koordinatı/geometrisi bulunan parseller çizilir. TKGM'ye sorgu gönderilmez.")
+        aciklama.setWordWrap(True)
+        ana.addWidget(aciklama)
+        self.filtrele()
+
+    @staticmethod
+    def _ringler(geo):
+        sonuc = []
+        def poligon_ekle(pol):
+            if not isinstance(pol, list) or not pol:
+                return
+            dis = pol[0] if isinstance(pol[0], list) else pol
+            pts = []
+            for p in dis:
+                try:
+                    x, y = float(p[0]), float(p[1])
+                    if math.isfinite(x) and math.isfinite(y) and -180 <= x <= 180 and -90 <= y <= 90:
+                        pts.append((x, y))
+                except (TypeError, ValueError, IndexError):
+                    continue
+            if len(pts) >= 3:
+                sonuc.append(pts)
+        if not isinstance(geo, dict):
+            return sonuc
+        coords = geo.get("coordinates") or []
+        if geo.get("type") == "Polygon":
+            poligon_ekle(coords)
+        elif geo.get("type") == "MultiPolygon":
+            for pol in coords:
+                poligon_ekle(pol)
+        return sonuc
+
+    def _verileri_oku(self):
+        try:
+            con = sqlite3.connect(DB_PATH, timeout=10)
+            con.row_factory = sqlite3.Row
+            sutunlar = {r[1] for r in con.execute("PRAGMA table_info(parcels)")}
+            gerekli = {"il", "ilce", "mahalle", "ada", "parsel"}
+            if not gerekli.issubset(sutunlar):
+                con.close()
+                return
+            rows = [dict(r) for r in con.execute("SELECT * FROM parcels ORDER BY mahalle, ada, parsel")]
+            con.close()
+        except Exception:
+            return
+        for r in rows:
+            veri = {}
+            try:
+                veri = json.loads(r.get("ham_parsel") or "{}")
+            except (TypeError, ValueError):
+                pass
+            geo = veri.get("geometry") if isinstance(veri, dict) else None
+            if not geo and isinstance(veri, dict) and isinstance(veri.get("feature"), dict):
+                geo = veri["feature"].get("geometry")
+            if not geo and isinstance(veri, dict) and veri.get("type") in ("Polygon", "MultiPolygon"):
+                geo = veri
+            rings = self._ringler(geo)
+            if not rings:
+                pts = []
+                for parca in str(r.get("koordinatlar") or "").split(";"):
+                    try:
+                        lat, lon = [float(x.strip()) for x in parca.split(",", 1)]
+                        if math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
+                            pts.append((lon, lat))
+                    except (TypeError, ValueError):
+                        continue
+                if len(pts) >= 3:
+                    rings = [pts]
+            self.kayitlar.append({"kayit": r, "ringler": rings})
+            try:
+                devam = json.loads(r.get("devam_parseller") or "[]")
+            except (TypeError, ValueError):
+                devam = []
+            if isinstance(devam, list):
+                for alt in devam:
+                    if not isinstance(alt, dict):
+                        continue
+                    ar = self._ringler(alt.get("geometry"))
+                    if not ar:
+                        ap = []
+                        for parca in str(alt.get("koordinatlar") or "").split(";"):
+                            try:
+                                lat, lon = [float(x.strip()) for x in parca.split(",", 1)]
+                                ap.append((lon, lat))
+                            except (TypeError, ValueError):
+                                continue
+                        if len(ap) >= 3:
+                            ar = [ap]
+                    if ar:
+                        alt_kayit = dict(r)
+                        alt_kayit.update(alt)
+                        alt_kayit["mahalle"] = r.get("mahalle")
+                        alt_kayit["_hareket_parseli"] = True
+                        self.kayitlar.append({"kayit": alt_kayit, "ringler": ar})
+
+    def filtrele(self, *_):
+        aranan = katla(self.ara.text().strip()) if hasattr(self, "ara") else ""
+        durum = self.durum.currentData() if hasattr(self, "durum") else "tum"
+        self.gosterilen = []
+        for item in self.kayitlar:
+            r = item["kayit"]
+            metin = katla(" ".join(str(r.get(k) or "") for k in ("il", "ilce", "mahalle", "ada", "parsel", "nitelik")))
+            if aranan and aranan not in metin:
+                continue
+            if durum != "tum" and str(r.get("status") or "Bekliyor") != durum:
+                continue
+            if item["ringler"]:
+                self.gosterilen.append(item)
+        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel / {len(self.kayitlar)} kayıt")
+        self._ciz()
+
+    def _ciz(self):
+        self.sahne.clear()
+        noktalar = [p for item in self.gosterilen for ring in item["ringler"] for p in ring]
+        if not noktalar:
+            self.sahne.setSceneRect(0, 0, 900, 600)
+            yazi = self.sahne.addText("Bu filtrede çizilebilir koordinatı olan parsel bulunamadı.\nKoordinatı olmayan kayıtlar korunur; yeni TKGM sorgusu yapılmaz.")
+            yazi.setPos(180, 260)
+            return
+        minx, maxx = min(p[0] for p in noktalar), max(p[0] for p in noktalar)
+        miny, maxy = min(p[1] for p in noktalar), max(p[1] for p in noktalar)
+        dx, dy = max(maxx-minx, 1e-10), max(maxy-miny, 1e-10)
+        # Enlem-boylam oranını yaklaşık metreye çevirerek görsel deformasyonu azalt.
+        orta_lat = (miny + maxy) / 2
+        xcarpan = max(math.cos(math.radians(orta_lat)), 0.15)
+        genislik, yukseklik = 1200.0, 850.0
+        sx = genislik / (dx * xcarpan)
+        sy = yukseklik / dy
+        olcek = min(sx, sy)
+        cizilen = 0
+        for item in self.gosterilen:
+            r = item["kayit"]
+            st = str(r.get("status") or "Bekliyor")
+            zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
+            if r.get("_hareket_parseli"):
+                zemin, kenar = "#E7E0F7", "#7555A5"
+            for ring in item["ringler"]:
+                pol = QPolygonF([QPointF((x-minx)*xcarpan*olcek, (maxy-y)*olcek) for x, y in ring])
+                oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi)
+                self.sahne.addItem(oge)
+                cizilen += 1
+        self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
+        self.harita_sigdir()
+        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel / {len(self.kayitlar)} kayıt • {cizilen} geometri")
+
+    def harita_sigdir(self):
+        if self.sahne.items():
+            self.harita.fitInView(self.sahne.itemsBoundingRect().adjusted(-20, -20, 20, 20),
+                                  Qt.AspectRatioMode.KeepAspectRatio)
+
+    def parsel_secildi(self, r):
+        no = f"{r.get('ada') or ''} ada {r.get('parsel') or ''} parsel".strip()
+        if r.get("_hareket_parseli"):
+            no += " • Hareket zinciri parseli"
+        self.detay_baslik.setText(f"{r.get('mahalle') or '-'} Mahallesi — {no}")
+        alanlar = [
+            ("Durum", r.get("status") or "Bilinmiyor"),
+            ("Alan", (str(r.get("alan")) + " m²") if r.get("alan") else "-"),
+            ("Nitelik", r.get("nitelik") or "-"),
+            ("İl / İlçe", f"{r.get('il') or '-'} / {r.get('ilce') or '-'}"),
+            ("Son kontrol", r.get("updated") or "-"),
+            ("İşlem", " ".join(str(r.get(k) or "") for k in ("islem_turu", "islem_tarihi")).strip() or "-"),
+            ("Yeni parseller", (r.get("yeni_parseller") or "-").replace("; ", ", ")),
+        ]
+        self.detay.setText("\n".join(f"{k}: {v}" for k, v in alanlar))
+
+
 class ParselDurumSatirDelegate(QStyledItemDelegate):
     """Parsel hareket tablosunda zemin rengini Qt stilinden bağımsız çizer."""
     def paint(self, painter, option, index):
@@ -2176,6 +2424,7 @@ class App(QMainWindow):
         bar.addWidget(self.btn("Seçili satırı sil", self.delete_selected))
         bar.addWidget(self.btn("Listeyi temizle", self.clear_rows))
         bar.addWidget(self.btn("Hareket servisini ayarla", lambda: HareketAyar(self).exec()))
+        bar.addWidget(self.vurgu(self.btn("Kayıtlı Parseller Haritası", self.kayitli_parseller_haritasi_ac)))
         bar.addStretch(1)
         bar.addWidget(self.btn("Excel'e aktar", self.export_excel))
         ana.addLayout(bar)
@@ -2356,6 +2605,11 @@ class App(QMainWindow):
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
+
+    def kayitli_parseller_haritasi_ac(self):
+        """Kayıtlı koordinatları gösterir; TKGM isteği göndermez."""
+        pencere = KayitliParsellerHaritasi(self)
+        pencere.exec()
 
     def sutun_menusu_ac(self, konum):
         menu = QMenu(self)
