@@ -47,3 +47,12 @@ Bu commitler GitHub dalına işlendi; bu ortamda Windows masaüstü uygulaması 
 ## Test durumu
 
 Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalıştırıp görsel veya gerçek veritabanı testi yapamadım. Kullanıcı testinde ilk olarak filtrelerin doğru sonuç verdiği ve filtre temizlenince tüm kayıtların geri geldiği kontrol edilmelidir.
+
+
+## V2 dördüncü paket — Parsel durum sayaçları
+
+- Parsel listesi üstüne Toplam, Aktif, Pasif, Bekleyen ve Listelenen sayaçları eklendi.
+- Durum sayaçları arama metninden ve hızlı filtreden bağımsızdır; kapalı iş parsellerini gösterme seçeneğine göre temel kapsamı dikkate alır.
+- Listelenen sayısı mevcut filtre ve arama sonucunu gösterir.
+- Yalnızca ekrandaki özet bilgidir; veritabanına yazma veya TKGM isteği yoktur.
+- Kod GitHub'a işlendi; masaüstü ortamında çalıştırma testi bu oturumda yapılamadı.
