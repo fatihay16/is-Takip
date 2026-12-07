@@ -1655,6 +1655,32 @@ class App(QMainWindow):
         izgara.addWidget(self.btn("Mahalle listesini yenile", self.mahalleleri_yenile), 1, 6)
         ana.addWidget(form)
 
+        # V2: hızlı filtreler. Yalnızca ekranda gösterilen satırları süzer; kayıtları veya TKGM sorgu akışını değiştirmez.
+        filtre_bar = QHBoxLayout()
+        filtre_bar.addWidget(QLabel("Hızlı filtre:"))
+        self.parsel_filtre = QComboBox()
+        self.parsel_filtre.addItem("Tüm parseller", "tum")
+        self.parsel_filtre.addItem("Sorgu bekleyenler", "bekleyen")
+        self.parsel_filtre.addItem("Aktif parseller", "aktif")
+        self.parsel_filtre.addItem("Pasif parseller", "pasif")
+        self.parsel_filtre.addItem("Son 7 günde kontrol edilenler", "son7")
+        self.parsel_filtre.addItem("İş kaydına bağlı parseller", "bagli")
+        kayitli_filtre = ayar_oku("v2_parsel_filtre", "tum")
+        kayitli_index = self.parsel_filtre.findData(kayitli_filtre)
+        self.parsel_filtre.setCurrentIndex(kayitli_index if kayitli_index >= 0 else 0)
+        self.parsel_filtre.currentIndexChanged.connect(
+            lambda _i: (ayar_yaz("v2_parsel_filtre", self.parsel_filtre.currentData()), self.refresh()))
+        filtre_bar.addWidget(self.parsel_filtre)
+        self.parsel_ara = QLineEdit()
+        self.parsel_ara.setPlaceholderText("Mahalle, ada, parsel, nitelik veya iş kayıt no ara...")
+        self.parsel_ara.setClearButtonEnabled(True)
+        self.parsel_ara.setText(ayar_oku("v2_parsel_ara", ""))
+        self.parsel_ara.textChanged.connect(lambda _t: self.refresh())
+        self.parsel_ara.editingFinished.connect(lambda: ayar_yaz("v2_parsel_ara", self.parsel_ara.text().strip()))
+        filtre_bar.addWidget(self.parsel_ara, 1)
+        filtre_bar.addWidget(self.btn("Filtreyi temizle", self.parsel_filtre_temizle))
+        ana.addLayout(filtre_bar)
+
         self.model = ParselModel(self.pal)
         self.tree = QTableView()
         self.tree.setModel(self.model)
@@ -2058,23 +2084,63 @@ class App(QMainWindow):
     def gorunen_satirlar(self):
         return [r for r in self.rows if self.kapalilari_goster.isChecked() or not self.kapali_mi(r)]
 
+    def parsel_filtre_temizle(self):
+        self.parsel_filtre.setCurrentIndex(0)
+        self.parsel_ara.clear()
+
+    @staticmethod
+    def _kontrol_tarihi(row):
+        deger = str(row.get("updated") or "").strip()
+        if not deger:
+            return None
+        try:
+            return datetime.fromisoformat(deger.replace("Z", "+00:00")).date()
+        except (TypeError, ValueError):
+            for bicim in ("%d.%m.%Y %H:%M", "%d/%m/%Y %H:%M", "%d.%m.%Y", "%d/%m/%Y"):
+                try:
+                    return datetime.strptime(deger, bicim).date()
+                except ValueError:
+                    pass
+        return None
+
     def refresh(self):
         goster = self.kapalilari_goster.isChecked()
         gizli = 0
         satirlar = []
+        filtre = self.parsel_filtre.currentData() if hasattr(self, "parsel_filtre") else "tum"
+        aranan = katla(self.parsel_ara.text().strip()) if hasattr(self, "parsel_ara") else ""
+        bugun = date.today()
         for i, r in enumerate(list(self.rows)):
             if not goster and self.kapali_mi(r):
                 gizli += 1
                 continue
             st = r.get("status") or "Bekliyor"
+            ids = self.baglar.get(satir_anahtari(r), [])
+            if filtre == "bekleyen" and st not in ("Bekliyor", "Belirsiz", "Hata"):
+                continue
+            if filtre == "aktif" and st != "Aktif":
+                continue
+            if filtre == "pasif" and st != "Pasif":
+                continue
+            if filtre == "son7":
+                kontrol_tarihi = self._kontrol_tarihi(r)
+                if kontrol_tarihi is None or not (bugun - timedelta(days=6) <= kontrol_tarihi <= bugun):
+                    continue
+            if filtre == "bagli" and not ids:
+                continue
             islem = f"{r.get('islem_turu') or ''} {r.get('islem_tarihi') or ''}".strip()
-            kontrol = son_kontrol_bicim(r.get("updated"))
-            satirlar.append((i, st, [
+            hucreler = [
                 r.get("il", ""), r.get("ilce", ""), r.get("mahalle", ""), r.get("ada", ""), r.get("parsel", ""),
-                ", ".join(f"#{k}" for k in self.baglar.get(satir_anahtari(r), [])), st,
-                r.get("alan", "") or "", r.get("nitelik", "") or "", (r.get("yeni_parseller") or "").replace("; ", ", "), islem, kontrol]))
+                ", ".join(f"#{k}" for k in ids), st, r.get("alan", "") or "", r.get("nitelik", "") or "",
+                (r.get("yeni_parseller") or "").replace("; ", ", "), islem, son_kontrol_bicim(r.get("updated"))
+            ]
+            if aranan and aranan not in katla(" ".join(str(x or "") for x in hucreler)):
+                continue
+            satirlar.append((i, st, hucreler))
         self.model.yukle(satirlar)
         self.gizli_sayi = gizli
+        if hasattr(self, "parsel_panel"):
+            self.parsel_panel_guncelle()
 
     def ilgili_parseller(self, row):
         """Bu parsele bağlı iş kayıtlarında yazılı TÜM parseller (sorgulanan hariç): '727/2-3' -> ['727/3']."""
