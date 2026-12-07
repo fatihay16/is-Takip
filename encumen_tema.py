@@ -346,7 +346,9 @@ QTextEdit#detay {{ background:{t['KART']}; border:1px solid {t['KENAR']}; border
 /* ---- V3 özel pencere yüzeyleri */
 QDialog#v3TakvimDialog, QDialog#v3ZincirDetayDialog, QDialog#v3FenIslemDialog,
 QDialog#v3ParselHareketDetay, QDialog#v3GeometrisizDialog,
-QDialog#v3HareketAyarDialog, QDialog#v3MahalleEslesmeDialog {{
+QDialog#v3HareketAyarDialog, QDialog#v3MahalleEslesmeDialog,
+QDialog#v3KayitFormu, QDialog#v3TopluGuncelle, QDialog#v3SecimListeleri,
+QDialog#v3SonSilinenler, QDialog#v3PasifParseller, QDialog#v3RaporAyar {{
     background:{t['BG']}; color:{t['METIN']};
 }}
 QLabel#v3ZincirDetayBaslik, QLabel#v3DetayBaslik {{
@@ -364,6 +366,42 @@ QPushButton#v3TakvimGezinme {{
 }}
 QTableWidget#v3ZincirHareketTablosu {{
     border-radius:9px; alternate-background-color:{t['BASLIK']};
+}}
+
+/* ---- V3 imar kayıt araçları ve filtre yüzeyleri */
+QLineEdit#v3KayitArama {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:8px; padding:7px 10px; min-height:22px;
+}}
+QLineEdit#v3KayitArama:focus {{
+    border:1px solid {t['VURGU']}; background:{t['KART']};
+}}
+QComboBox#v3KayitGorunum {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:8px; padding:6px 10px; min-height:22px;
+}}
+QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
+QWidget#v3KayitTarihFiltreleri {{
+    background:transparent;
+}}
+QTableView#v3KayitTablosu {{
+    border-radius:11px; alternate-background-color:{t['BASLIK']};
+}}
+QDialog#v3KayitFormu QLineEdit, QDialog#v3KayitFormu QComboBox,
+QDialog#v3TopluGuncelle QLineEdit, QDialog#v3TopluGuncelle QComboBox,
+QDialog#v3RaporAyar QLineEdit {{
+    min-height:25px; padding:5px 9px; border-radius:7px;
+}}
+QDialog#v3KayitFormu QPushButton, QDialog#v3TopluGuncelle QPushButton,
+QDialog#v3SecimListeleri QPushButton, QDialog#v3SonSilinenler QPushButton,
+QDialog#v3PasifParseller QPushButton, QDialog#v3RaporAyar QPushButton {{
+    min-height:30px; padding:5px 12px;
+}}
+QDialog#v3KayitFormu QLabel, QDialog#v3TopluGuncelle QLabel {{
+    color:{t['METIN']};
+}}
+QMenu#v3KayitSagTikMenusu {{
+    padding:7px; border-radius:10px;
 }}
 
 /* ---- kaydırma çubukları */
