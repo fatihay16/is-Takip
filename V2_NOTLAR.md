@@ -173,3 +173,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Açık temada yeşil/turuncu/sarı, koyu temada daha koyu ama okunaklı karşılıkları kullanılır.
 - Sadece Hareket Zinciri sekmesinin grup görünümü değişti; parsel kayıtları, veritabanı ve TKGM sorguları etkilenmedi.
 - Windows üzerinde tema/görsel test henüz yapılmadı.
+
+
+## V2 on dokuzuncu paket — Hareket Zinciri satır renkleri
+
+- Aktif, Pasif ve Belirsiz grupların tablo satırlarına da ayrı arka plan ve yazı renkleri verildi.
+- Açık ve koyu temalar için ayrı, kontrastı yüksek renk çiftleri kullanılır.
+- Renkler tablo hücrelerine doğrudan uygulandığından tema stil sayfasının arka planı ezmesi önlenmeye çalışılır.
+- Yalnızca Hareket Zinciri sekmesinin görünümü değişti; veri ve TKGM sorgu akışı etkilenmedi.
+- Windows üzerinde gerçek görsel test henüz yapılmadı.
