@@ -1290,19 +1290,25 @@ class ParselHaritaAlani(QWidget):
 
 
 class KayitliParselSekli(QGraphicsPolygonItem):
-    """Haritadaki parsel: tıklanınca kayıt bilgilerini ana pencereye bildirir."""
-    def __init__(self, polygon, kayit, renk, callback):
+    """Haritadaki parsel: tıklanınca bilgileri, çift tıklanınca yakın görünümü açar."""
+    def __init__(self, polygon, kayit, renk, callback, double_callback=None):
         super().__init__(polygon)
         self.kayit = kayit
         self.callback = callback
+        self.double_callback = double_callback
         self.setBrush(QBrush(QColor(renk[0])))
         self.setPen(QPen(QColor(renk[1]), 0))
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
-        self.setToolTip(f"{kayit.get('mahalle','')} • {kayit.get('ada','')}/{kayit.get('parsel','')}")
+        self.setToolTip(f"{kayit.get('mahalle','')} • {kayit.get('ada','')}/{kayit.get('parsel','')}\nÇift tık: parsele yaklaş")
 
     def mousePressEvent(self, event):
-        self.callback(self.kayit)
+        self.callback(self.kayit, self)
         super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if self.double_callback:
+            self.double_callback(self.kayit, self)
+        super().mouseDoubleClickEvent(event)
 
 
 class ZoomableParselView(QGraphicsView):
@@ -1401,7 +1407,7 @@ class KayitliParsellerHaritasi(QDialog):
         self.detay_baslik.setWordWrap(True)
         self.detay_baslik.setStyleSheet("font-size:12pt;font-weight:700;")
         yan_ly.addWidget(self.detay_baslik)
-        self.detay = QLabel("Haritada bir parsele tıklayarak kayıt bilgilerini görüntüleyin.")
+        self.detay = QLabel("Haritada bir parsele tıklayarak kayıt ve ilişkili Fen işi bilgilerini görüntüleyin.")
         self.detay.setWordWrap(True)
         self.detay.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.detay.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -1416,6 +1422,10 @@ class KayitliParsellerHaritasi(QDialog):
         yakin.addWidget(eksi)
         yakin.addWidget(arti)
         yan_ly.addLayout(yakin)
+        seciliye = QPushButton("Seçili parsele yaklaş")
+        seciliye.setToolTip("Haritada en son tıkladığınız parsele odaklanır. Parselde çift tıklamak da aynı işi yapar.")
+        seciliye.clicked.connect(lambda: self.parsel_yakinlas(self.secili_kayit, self.secili_sekil))
+        yan_ly.addWidget(seciliye)
         tumune = QPushButton("Katmanın tamamını göster")
         tumune.clicked.connect(self.harita_sigdir)
         yan_ly.addWidget(tumune)
@@ -1429,6 +1439,8 @@ class KayitliParsellerHaritasi(QDialog):
         aciklama = QLabel("Fare tekerleğiyle yakınlaşın/uzaklaşın, sol tuşla haritayı sürükleyin. Yalnızca yerel parsel_kayitlari.db içindeki koordinatı bulunan kayıtlar çizilir; TKGM'ye sorgu gönderilmez.")
         aciklama.setWordWrap(True)
         ana.addWidget(aciklama)
+        self.secili_kayit = None
+        self.secili_sekil = None
         self.katmanlari_doldur()
         self.filtrele()
 
@@ -1612,7 +1624,7 @@ class KayitliParsellerHaritasi(QDialog):
                 zemin, kenar = "#E7E0F7", "#7555A5"
             for ring in item["ringler"]:
                 pol = QPolygonF([QPointF((x-minx)*xcarpan*olcek, (maxy-y)*olcek) for x, y in ring])
-                oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi)
+                oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi, self.parsel_yakinlas)
                 self.sahne.addItem(oge)
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
@@ -1624,7 +1636,8 @@ class KayitliParsellerHaritasi(QDialog):
             self.harita.fitInView(self.sahne.itemsBoundingRect().adjusted(-20, -20, 20, 20),
                                   Qt.AspectRatioMode.KeepAspectRatio)
 
-    def parsel_secildi(self, r):
+    def parsel_secildi(self, r, oge=None):
+        self.secili_kayit, self.secili_sekil = r, oge
         no = f"{r.get('ada') or ''} ada {r.get('parsel') or ''} parsel".strip()
         if r.get("_hareket_parseli"):
             no += " • Hareket zinciri parseli"
@@ -1638,7 +1651,51 @@ class KayitliParsellerHaritasi(QDialog):
             ("İşlem", " ".join(str(r.get(k) or "") for k in ("islem_turu", "islem_tarihi")).strip() or "-"),
             ("Yeni parseller", (r.get("yeni_parseller") or "-").replace("; ", ", ")),
         ]
-        self.detay.setText("\n".join(f"{k}: {v}" for k, v in alanlar))
+        isler = self._fen_islerini_bul(r)
+        if isler:
+            alanlar.extend([("", ""), ("İlişkili Fen işleri", "")])
+            for islem in isler[:8]:
+                kimlik = f"#{islem.get('work_id')}" if islem.get("work_id") else f"Fen #{islem.get('id')}"
+                eski = ", ".join(f"{a}/{p}" for a, p in (islem.get("eski") or [])) or "–"
+                yeni = ", ".join(f"{a}/{p}" for a, p in (islem.get("yeni") or [])) or "–"
+                ozet = f"{kimlik} · {islem.get('tur') or 'İşlem'} · {islem.get('tarih') or 'Tarih yok'}"
+                alanlar.append((ozet, f"{eski} → {yeni}"))
+        else:
+            alanlar.append(("Fen işi", "Bu parsel için eşleşen Fen klasörü kaydı bulunamadı."))
+        self.detay.setText("\n".join(f"{k}: {v}" if k else v for k, v in alanlar))
+
+    def _fen_islerini_bul(self, r):
+        hedef = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
+        sonuc, gorulen = [], set()
+        for islem in self.fen_kayitlari:
+            kimlik = islem.get("id") or islem.get("work_id")
+            if kimlik in gorulen:
+                continue
+            anahtarlar = {
+                self._anahtar(islem.get("mahalle"), a, p)
+                for a, p in list(islem.get("eski") or []) + list(islem.get("yeni") or []) + list(islem.get("ara") or [])
+            }
+            if hedef in anahtarlar:
+                sonuc.append(islem)
+                gorulen.add(kimlik)
+        return sonuc
+
+    def parsel_yakinlas(self, r=None, oge=None):
+        if oge is None and r is not None:
+            oge = self.secili_sekil
+        if oge is None:
+            return
+        rect = oge.sceneBoundingRect()
+        if rect.isNull():
+            return
+        dx = max(rect.width() * 0.35, 0.0001)
+        dy = max(rect.height() * 0.35, 0.0001)
+        hedef = rect.adjusted(-dx, -dy, dx, dy)
+        self.harita.resetTransform()
+        self.harita.fitInView(hedef, Qt.AspectRatioMode.KeepAspectRatio)
+        self.harita.yakinlastir(1.35)
+        self.harita.centerOn(rect.center())
+        self.parsel_secildi(r or oge.kayit, oge)
 
 
 
