@@ -1655,6 +1655,18 @@ class App(QMainWindow):
         izgara.addWidget(self.btn("Mahalle listesini yenile", self.mahalleleri_yenile), 1, 6)
         ana.addWidget(form)
 
+        # V2: filtrelerden bağımsız durum sayaçları, mevcut listeyi tek bakışta özetler.
+        sayac_bar = QHBoxLayout()
+        self.parsel_sayac_etiketleri = {}
+        for anahtar, baslik in (("toplam", "Toplam"), ("aktif", "Aktif"), ("pasif", "Pasif"),
+                                ("bekleyen", "Bekleyen"), ("gorunen", "Listelenen")):
+            etiket = QLabel(f"{baslik}: 0")
+            etiket.setStyleSheet("QLabel{padding:6px 10px;border:1px solid palette(mid);border-radius:6px;font-weight:600;}")
+            self.parsel_sayac_etiketleri[anahtar] = etiket
+            sayac_bar.addWidget(etiket)
+        sayac_bar.addStretch(1)
+        ana.addLayout(sayac_bar)
+
         # V2: hızlı filtreler. Yalnızca ekranda gösterilen satırları süzer; kayıtları veya TKGM sorgu akışını değiştirmez.
         filtre_bar = QHBoxLayout()
         filtre_bar.addWidget(QLabel("Hızlı filtre:"))
@@ -2139,6 +2151,21 @@ class App(QMainWindow):
             satirlar.append((i, st, hucreler))
         self.model.yukle(satirlar)
         self.gizli_sayi = gizli
+        if hasattr(self, "parsel_sayac_etiketleri"):
+            temel = [r for r in self.rows if goster or not self.kapali_mi(r)]
+            sayilar = {
+                "toplam": len(temel),
+                "aktif": sum(1 for r in temel if (r.get("status") or "Bekliyor") == "Aktif"),
+                "pasif": sum(1 for r in temel if (r.get("status") or "Bekliyor") == "Pasif"),
+                "bekleyen": sum(1 for r in temel if (r.get("status") or "Bekliyor") in ("Bekliyor", "Belirsiz", "Hata")),
+                "gorunen": len(satirlar),
+            }
+            for anahtar, sayi in sayilar.items():
+                etiket = self.parsel_sayac_etiketleri.get(anahtar)
+                if etiket:
+                    baslik = {"toplam": "Toplam", "aktif": "Aktif", "pasif": "Pasif",
+                              "bekleyen": "Bekleyen", "gorunen": "Listelenen"}[anahtar]
+                    etiket.setText(f"{baslik}: {sayi}")
         if hasattr(self, "parsel_panel"):
             self.parsel_panel_guncelle()
 
