@@ -1246,6 +1246,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         hdr.sectionClicked.connect(self.baslik_tikla)
         self.tablo.pressed.connect(self._basildi)
         self.tablo.doubleClicked.connect(self.cift)
+        self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayisi_guncelle())
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.detay_guncelle())
         self.tablo.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tablo.customContextMenuRequested.connect(self.sag)
@@ -1285,9 +1286,18 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addWidget(self.bolme, 1)
 
         # --- durum satırı + renk açıklaması
+        durum_satiri = QtWidgets.QHBoxLayout()
+        durum_satiri.setSpacing(10)
         self.durum_etiket = QtWidgets.QLabel()
         self.durum_etiket.setObjectName("v3KayitDurumSatiri")
-        ana_duzen.addWidget(self.durum_etiket)
+        durum_satiri.addWidget(self.durum_etiket, 1)
+        self.secim_durum = QtWidgets.QLabel("0 kayıt seçili")
+        self.secim_durum.setObjectName("v3KayitSecimRozeti")
+        self.secim_durum.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.secim_durum.setMinimumWidth(112)
+        self.secim_durum.setToolTip("Ctrl ile tek tek, Shift ile aralık seçebilirsiniz.")
+        durum_satiri.addWidget(self.secim_durum)
+        ana_duzen.addLayout(durum_satiri)
         lejant_cerceve = QtWidgets.QFrame()
         lejant_cerceve.setObjectName("v3KayitLejant")
         lg = QtWidgets.QHBoxLayout(lejant_cerceve)
@@ -1760,6 +1770,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             dolu.sort(key=lambda r: ek.sort_key(k, r[1][k]), reverse=ters)
             rows = dolu + bos
         self.model.veri_ata(rows)
+        self.secim_sayisi_guncelle()
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
         self.kart_guncelle(tum)
@@ -1780,6 +1791,20 @@ class AnaPencere(QtWidgets.QMainWindow):
             r = self.model.satir_bul(iid)
             if r >= 0:
                 self.tablo.selectRow(r)
+
+    def secim_sayisi_guncelle(self):
+        """Ana kayıt tablosundaki çoklu seçimi daima görünür bir sayaçla bildir."""
+        if not hasattr(self, "secim_durum"):
+            return
+        adet = len(self.secili_satirlar())
+        self.secim_durum.setText(f"{adet} kayıt seçili")
+        self.secim_durum.setProperty("secimVar", adet > 0)
+        self.secim_durum.style().unpolish(self.secim_durum)
+        self.secim_durum.style().polish(self.secim_durum)
+        self.secim_durum.setToolTip(
+            "Seçili kayıtlar için Toplu Güncelle veya sağ tık menüsünü kullanabilirsiniz."
+            if adet else "Ctrl ile tek tek, Shift ile aralık seçin. Çoklu işlem için Toplu Güncelle'yi kullanın."
+        )
 
     def durum_guncelle(self):
         toplam = sum(ek.para(d["alinan_ucret"]) for _, d in self.model.rows)
