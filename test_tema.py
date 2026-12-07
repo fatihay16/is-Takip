@@ -88,7 +88,7 @@ def test_tema_kayit_defteri():
         assert all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in jeton.values()), k
     assert et.tema_koyu_mu("grafit") and et.tema_koyu_mu("koyu") and not et.tema_koyu_mu("bordo")
     assert et.tema_adi("okyanus") == "Okyanus" and et.tema_adi("yok") == "Açık"
-    assert et.sonraki_tema("grafit") == "acik" and et.sonraki_tema("acik") == "koyu" and et.sonraki_tema("yok") == "acik"
+    assert et.sonraki_tema("murekkep") == "acik" and et.sonraki_tema("acik") == "koyu" and et.sonraki_tema("yok") == "acik"
 
 
 def test_jeton_secimi_geriye_uyumlu():
