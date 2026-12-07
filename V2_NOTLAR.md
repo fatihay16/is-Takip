@@ -241,3 +241,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Eşleşen tam TKGM kaydı bulunamazsa mevcut Fen zincir özeti açılmaya devam eder.
 - Grafik, kayıtlı zincir düğümleri/kenarları üzerinden arayüzde çizilir; grafik görüntüsü veritabanına kaydedilmez.
 - Windows/PySide6 gerçek veri testi henüz yapılmadı.
+
+
+## V2 yirmi altıncı paket — 15 gündür kontrol edilmeyenler filtresi
+
+- Parsel Sorgu hızlı filtrelerine "15 gündür kontrol edilmeyenler" seçeneği eklendi.
+- Son kontrol tarihi bugünden 15 günden daha eski olan kayıtlar listelenir; tam 15 günlük kayıtlar da kapsanır.
+- Son kontrol tarihi bulunmayan kayıtlar bu filtreye dahil edilmez; bu seçenek yalnızca daha önce sorgulanmış ama uzun süredir yeniden kontrol edilmemiş parselleri hedefler.
+- Filtre mevcut arama, kapalı kayıtları gösterme tercihi ve Excel'e aktarma kapsamıyla birlikte çalışır.
+- Filtre tercihi diğer hızlı filtreler gibi yerel ayarlarda saklanır. Veritabanı ve TKGM sorgu akışı değişmedi.
