@@ -1360,7 +1360,9 @@ class Detay(QDialog):
         tarihler = [tarih_oku(k) for k in kayitlar]
         if any(t is not None for t in tarihler):
             kayitlar = [x for _, x in sorted(enumerate(kayitlar),
-                       key=lambda ik: (tarih_oku(ik[1]) is None, tarih_oku(ik[1]) or datetime.max, ik[0]))]
+                       key=lambda ik: (tarih_oku(ik[1]) is None,
+                                       (tarih_oku(ik[1]).replace(tzinfo=None) if tarih_oku(ik[1]) else datetime.max),
+                                       ik[0]))]
         govde = QWidget()
         govde_ly = QVBoxLayout(govde)
         govde_ly.setContentsMargins(18, 16, 18, 16)
