@@ -198,7 +198,9 @@ class GenelBakisSekmesi(QtWidgets.QWidget):
         satir = self.app.model.satir_bul(iid)
         if satir < 0:
             # Genel Bakış'tan açılan kayıt mevcut filtre nedeniyle gizliyse filtreleri temizleyip kaydı bul.
-            self.app.fil_temizle()
+            self.app.filtre_sifirla()
+            self.app.gorunum.setCurrentText(ek.GORUNUMLER[1])
+            self.app.load()
             satir = self.app.model.satir_bul(iid)
         if satir >= 0:
             self.app.tablo.selectRow(satir)
