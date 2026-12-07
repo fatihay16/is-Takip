@@ -145,3 +145,13 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Aynı parsel, durum ve açıklamaya sahip yinelenen kayıtlar tekilleştiriliyor.
 - Mevcut özet/hareket tablosu birleştirme mantığı korunuyor; düzenleme yalnızca zaman çizelgesi verisini ve alt parsel hareket alanlarının korunmasını etkiliyor.
 - Windows üzerinde gerçek TKGM verisiyle çalışma testi henüz yapılmadı.
+
+
+## V2 on altıncı paket — Parsel zinciri bağlantı açıklaması
+
+- Hareket Zinciri tablosuna "Bağlantı Bilgisi" sütunu eklendi.
+- TKGM kaydında işlem türü bulunuyorsa alt parselin hangi işlem sonrası zincirde göründüğü açıklanır.
+- İşlem türü yoksa pasif açıklamasından çıkarılmaya çalışılır; bu da mümkün değilse genel "TKGM alt parsel kaydı" ifadesi kullanılır.
+- İşlem tarihi ve işlem türü ayrı sütunlarda korunur.
+- Üst-alt parsel ilişkisi servis tarafından açıkça verilmediğinde kesin ebeveyn bağlantısı varmış gibi gösterilmez; sekmede bu sınırlama kullanıcıya açıklanır.
+- Veritabanı şeması ve TKGM istek sayısı değiştirilmedi. Windows üzerinde görsel/çalışma testi yapılmadı.
