@@ -1285,15 +1285,16 @@ class ParselHaritaAlani(QWidget):
 
 
 class ParselDurumSatirDelegate(QStyledItemDelegate):
-    """Qt'nin her hücre çiziminde satırın durum rengini uygular."""
-    def initStyleOption(self, option, index):
-        super().initStyleOption(option, index)
+    """Qt stilinden bağımsız biçimde her hücrenin satır zeminini doğrudan boyar."""
+    def paint(self, painter, option, index):
         renk = index.data(Qt.ItemDataRole.UserRole)
+        painter.save()
         if renk:
-            zemin = QColor(renk)
-            option.backgroundBrush = QBrush(zemin)
-            option.palette.setColor(QPalette.ColorRole.Base, zemin)
-            option.palette.setColor(QPalette.ColorRole.AlternateBase, zemin)
+            painter.fillRect(option.rect, QColor(renk))
+            option = QStyleOptionViewItem(option)
+            option.backgroundBrush = QBrush(Qt.BrushStyle.NoBrush)
+        super().paint(painter, option, index)
+        painter.restore()
 
 
 class GrafikAlani(QWidget):
@@ -1563,7 +1564,14 @@ class Detay(QDialog):
                 str(kayit.get("aciklama") or "-")
             ]
             durum = degerler[1]
-            arka, on = renkler.get(durum, renkler["Belirsiz"])
+            durum_norm = katla(durum).strip().lower()
+            if durum_norm.startswith("pasif"):
+                renk_anahtari = "Pasif*" if durum_norm.endswith("*") else "Pasif"
+            elif durum_norm.startswith("aktif"):
+                renk_anahtari = "Aktif"
+            else:
+                renk_anahtari = "Belirsiz"
+            arka, on = renkler.get(renk_anahtari, renkler["Belirsiz"])
             for j, deger in enumerate(degerler):
                 oge = QTableWidgetItem(deger)
                 # Renk bilgisini özel delegate'e de ver; böylece tema/QSS hücre zeminini ezemez.
