@@ -210,3 +210,14 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Yeni TKGM isteği gönderilmez; yalnızca mevcut kayıtlı geometri kullanılır.
 - Önceki sürümde alt parsellerin geometri bilgisi kaydedilmediğinden, bu güncellemeden önce sorgulanmış zincir kayıtlarında geometri eksik olabilir. Güncellemeden sonra yeniden sorgulanan kayıtlar geometriyi saklar.
 - Veritabanı şeması değiştirilmedi. Windows/PySide6 üzerinde gerçek veri ve görsel çalışma testi henüz yapılmadı.
+
+
+## V2 yirmi üçüncü paket — Tek birleşik parsel hareket tablosu
+
+- Zaman Çizelgesi sekmesi ve başlangıç/bitiş tarih filtreleri arayüzden kaldırıldı.
+- Ayrı Hareket Tablosu ve Hareket Zinciri sekmeleri tek "Parsel Hareketleri" tablosunda birleştirildi.
+- Tek tabloda ada/parsel, durum, alan, nitelik, işlem türü, işlem tarihi ve açıklama sütunları gösterilir.
+- Aktif satırlar yeşil, pasif satırlar turuncu, belirsiz satırlar gri renkle ayırt edilir; koyu temada da okunaklı renk karşılıkları kullanılır.
+- İş kaydından tahmin edilen ancak TKGM'de ayrıca sorgulanmamış parseller "Pasif*" olarak işaretlenir.
+- Kök parselin kayıtlı alan/nitelik/işlem bilgileri ve zincir alt parsellerin mevcut verileri tek listede birleştirilir.
+- Veritabanı şeması ve TKGM sorgu akışı değiştirilmedi. Windows/PySide6 üzerinde görsel ve gerçek veri testi henüz yapılmadı.
