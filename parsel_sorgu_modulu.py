@@ -574,7 +574,7 @@ def query_one(row):
             tkgm_gittigi_parseller(props) + sonuc["yeni"]
         )), "hareketler": json.dumps(sonuc["satirlar"], ensure_ascii=False),
         "ham_parsel": ham[:60000], "ham_hareket": ham_h[:60000],
-        "devam_parseller": json.dumps([{k: v for k, v in d.items() if k != "geometry"} for d in devam], ensure_ascii=False),
+        "devam_parseller": json.dumps(devam, ensure_ascii=False),
         "detail": " ".join(ayrinti + ([" • ".join(f"{k}: {v}" for k, v in ozet.items())] if ozet else [])),
     })
     return row
@@ -1175,40 +1175,31 @@ def _tablo_yap(basliklar, genislikler, satirlar, soluk=None):
 
 
 class ParselHaritaAlani(QWidget):
-    """Kayıtlı TKGM GeoJSON geometrisini internet isteği olmadan çizer."""
-    def __init__(self, row, pal):
+    """Başlangıç ve hareket zincirindeki kayıtlı TKGM geometrilerini birlikte çizer."""
+    RENKLER = ["#42A5F5", "#26A69A", "#FFB74D", "#AB7ADB", "#EF6C75", "#8DCE5A"]
+
+    def __init__(self, row, pal, devamlar=None):
         super().__init__()
         self.row, self.pal = row, pal
-        self.ringler = self._geometriyi_oku()
+        self.devamlar = list(devamlar or [])
+        self.geometriler = self._geometrileri_oku()
         self.setMinimumSize(420, 320)
 
-    def _geometriyi_oku(self):
-        geo = None
-        try:
-            veri = json.loads(self.row.get("ham_parsel") or "{}")
-            if isinstance(veri, dict):
-                geo = veri.get("geometry")
-                if not geo and isinstance(veri.get("feature"), dict):
-                    geo = veri["feature"].get("geometry")
-                if not geo and veri.get("type") in ("Polygon", "MultiPolygon"):
-                    geo = veri
-        except (TypeError, ValueError):
-            pass
-
+    @staticmethod
+    def _geojson_geometrisi(geo):
         ringler = []
         def ekle_poligon(pol):
             if isinstance(pol, list) and pol:
                 noktalar = []
                 for nokta in pol[0]:
                     try:
-                        lon, lat = float(nokta[0]), float(nokta[1])
-                        if math.isfinite(lon) and math.isfinite(lat):
-                            noktalar.append((lon, lat))
+                        x, y = float(nokta[0]), float(nokta[1])
+                        if math.isfinite(x) and math.isfinite(y):
+                            noktalar.append((x, y))
                     except (TypeError, ValueError, IndexError):
                         continue
                 if len(noktalar) >= 3:
                     ringler.append(noktalar)
-
         if isinstance(geo, dict):
             koordinat = geo.get("coordinates") or []
             if geo.get("type") == "Polygon":
@@ -1216,47 +1207,80 @@ class ParselHaritaAlani(QWidget):
             elif geo.get("type") == "MultiPolygon":
                 for pol in koordinat:
                     ekle_poligon(pol)
-
-        if not ringler:
-            noktalar = []
-            for parca in str(self.row.get("koordinatlar") or "").split(";"):
-                try:
-                    lat, lon = [float(x.strip()) for x in parca.split(",", 1)]
-                    if math.isfinite(lat) and math.isfinite(lon):
-                        noktalar.append((lon, lat))
-                except (TypeError, ValueError):
-                    continue
-            if len(noktalar) >= 3:
-                ringler.append(noktalar)
         return ringler
+
+    def _geometrileri_oku(self):
+        kayitlar = [("Başlangıç", self.row, True)]
+        kayitlar.extend((f"{d.get('ada') or ''}/{d.get('parsel') or ''}", d, False) for d in self.devamlar)
+        sonuc = []
+        for etiket, kayit, ana in kayitlar:
+            geo = None
+            if ana:
+                try:
+                    veri = json.loads(kayit.get("ham_parsel") or "{}")
+                    if isinstance(veri, dict):
+                        geo = veri.get("geometry")
+                        if not geo and isinstance(veri.get("feature"), dict):
+                            geo = veri["feature"].get("geometry")
+                        if not geo and veri.get("type") in ("Polygon", "MultiPolygon"):
+                            geo = veri
+                except (TypeError, ValueError):
+                    pass
+            else:
+                geo = kayit.get("geometry")
+            ringler = self._geojson_geometrisi(geo)
+            if not ringler and ana:
+                noktalar = []
+                for parca in str(kayit.get("koordinatlar") or "").split(";"):
+                    try:
+                        lat, lon = [float(x.strip()) for x in parca.split(",", 1)]
+                        if math.isfinite(lat) and math.isfinite(lon):
+                            noktalar.append((lon, lat))
+                    except (TypeError, ValueError):
+                        continue
+                if len(noktalar) >= 3:
+                    ringler.append(noktalar)
+            if ringler:
+                no = parsel_kimligi(kayit.get("ada"), kayit.get("parsel")) or etiket
+                sonuc.append({"no": no, "durum": kayit.get("status") if ana else kayit.get("durum"),
+                              "ringler": ringler, "ana": ana})
+        return sonuc
 
     def paintEvent(self, _olay):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.fillRect(self.rect(), QColor(self.pal["cv_bg"]))
-        if not self.ringler:
+        if not self.geometriler:
             p.setPen(QColor(self.pal["cv_yazi"]))
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
                        "Çizilebilir parsel koordinatı bulunamadı.\nEski kayıtta geometri saklanmamış olabilir.")
             p.end()
             return
-        tum = [n for ring in self.ringler for n in ring]
+        tum = [n for g in self.geometriler for ring in g["ringler"] for n in ring]
         minx, maxx = min(n[0] for n in tum), max(n[0] for n in tum)
         miny, maxy = min(n[1] for n in tum), max(n[1] for n in tum)
         dx, dy = max(maxx-minx, 1e-12), max(maxy-miny, 1e-12)
-        alan = self.rect().adjusted(38, 38, -38, -38)
+        alan = self.rect().adjusted(48, 52, -48, -82)
         olcek = min(alan.width()/dx, alan.height()/dy)
         genislik, yukseklik = dx*olcek, dy*olcek
         sol = alan.left() + (alan.width()-genislik)/2
         ust = alan.top() + (alan.height()-yukseklik)/2
-        p.setPen(QPen(QColor("#42A5F5"), 2.5))
-        p.setBrush(QColor(66, 165, 245, 65))
-        for ring in self.ringler:
-            noktalar = [QPointF(sol+(x-minx)*olcek, ust+(maxy-y)*olcek) for x, y in ring]
-            p.drawPolygon(QPolygonF(noktalar))
+        for i, geo in enumerate(self.geometriler):
+            renk = QColor(self.RENKLER[i % len(self.RENKLER)])
+            p.setPen(QPen(renk, 3 if geo["ana"] else 2))
+            p.setBrush(QColor(renk.red(), renk.green(), renk.blue(), 75 if geo["ana"] else 38))
+            for ring in geo["ringler"]:
+                noktalar = [QPointF(sol+(x-minx)*olcek, ust+(maxy-y)*olcek) for x, y in ring]
+                p.drawPolygon(QPolygonF(noktalar))
+            merkez = [n for ring in geo["ringler"] for n in ring]
+            mx = sum(n[0] for n in merkez)/len(merkez)
+            my = sum(n[1] for n in merkez)/len(merkez)
+            px, py = sol+(mx-minx)*olcek, ust+(maxy-my)*olcek
+            p.setPen(QColor(self.pal["cv_yazi"]))
+            p.drawText(QPointF(px+5, py-5), geo["no"])
         p.setPen(QColor(self.pal["cv_yazi"]))
-        p.drawText(12, 22, f"{self.row.get('ada') or ''} ada {self.row.get('parsel') or ''} parsel")
-        p.drawText(12, self.height()-12, "Parsel sınırı • kayıtlı TKGM koordinatları")
+        p.drawText(12, 22, f"Parsel zinciri haritası • {len(self.geometriler)} geometri")
+        p.drawText(12, self.height()-12, "Mavi: başlangıç parseli • Diğer renkler: zincir parselleri")
         p.end()
 
 
@@ -1474,7 +1498,7 @@ class Detay(QDialog):
         bilgi = QLabel("Parsel sınırı, daha önce kaydedilmiş TKGM koordinatlarından çizilir. Harita için yeni servis isteği gönderilmez.")
         bilgi.setWordWrap(True)
         ly.addWidget(bilgi)
-        ly.addWidget(ParselHaritaAlani(self.row, self.pal), 1)
+        ly.addWidget(ParselHaritaAlani(self.row, self.pal, self.devamlar), 1)
 
     def _zaman_cizelgesi(self):
         """Parsel hareketlerini tarih filtresi ve kronolojik kartlarla gösterir."""
