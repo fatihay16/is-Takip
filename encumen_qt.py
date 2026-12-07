@@ -46,6 +46,7 @@ import encumen_qt_pencereler as pen  # 2. aşama pencereleri: Form, TopluGuncell
 import encumen_tema as et  # görünüm jetonları (renk/QSS); iş mantığı içermez
 import v11_gorsel as v11g  # alternatif-tema tasarım katmanı; yalnızca görünüm
 import v11_ikonlar as v11i  # tema renkli vektörel ikonlar
+import v2_genel_bakis as v2gb  # V2: ana kontrol paneli
 
 YAKINDA = "Bu pencere bir sonraki aşamada PySide6'ya taşınacak. Şimdilik eski programda (encumen_kayit.py) kullanılabilir."
 
@@ -853,6 +854,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tema_uygula()
         self.ayar_yukle()
         self.load()
+        # V2 başlangıç ekranı: mevcut Kayıtlar sekmesi ve kısayol indeksleri korunur.
+        self.nb.setCurrentIndex(3)
         QtCore.QTimer.singleShot(500, self.acilis)
 
     # ------------------------------------------------ arayüz kurulumu
@@ -955,6 +958,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.fen = sek.FenSekmesi(self)
         self.nb.addTab(self.grafikler, ikon_ata("chart", boyut=17), "Grafikler")
         self.nb.addTab(self.fen, ikon_ata("folder", boyut=17), "Fen Klasörü")
+        self.genel_bakis = v2gb.GenelBakisSekmesi(self)
+        self.nb.addTab(self.genel_bakis, ikon_ata("layout-dashboard", boyut=17), "Genel Bakış")
         self.nb.currentChanged.connect(self._sekme_degisti)
 
         ana_duzen = QtWidgets.QVBoxLayout(kap)
@@ -1228,6 +1233,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.nb.setTabIcon(0, ikon_ata("building", boyut=17))
         self.nb.setTabIcon(1, ikon_ata("chart", boyut=17))
         self.nb.setTabIcon(2, ikon_ata("folder", boyut=17))
+        self.nb.setTabIcon(3, ikon_ata("layout-dashboard", boyut=17))
         self.ara_ikon_eylem.setIcon(ikon_ata("search", boyut=16))
         self.tema_dugme.setText("◐  " + et.tema_adi(TEMA_ANAHTAR))  # tıklayınca sıradaki temaya geçer
         self.tema_dugme.setToolTip("Temayı değiştir (Ekran > Tema ile doğrudan seçebilirsiniz)")
@@ -1491,6 +1497,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
         self.kart_guncelle(tum)
+        self.genel_bakis.guncelle(tum)
         self.detay_guncelle()
         self.grafikler.guncelle(tum)
         try:
