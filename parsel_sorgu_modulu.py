@@ -1979,33 +1979,76 @@ class KayitliParsellerHaritasi(QDialog):
             sekil.setPen(QPen(QColor(kenar), 2 if sekil is secili else 1))
 
     def parsel_secildi(self, r, oge=None):
+        """Seçilen parsel için biçimlendirilmiş bilgi kartı ve ilişkili Fen kayıtlarını göster."""
         self.secili_kayit, self.secili_sekil = r, oge
         self._komsulari_vurgula()
-        no = f"{r.get('ada') or ''} ada {r.get('parsel') or ''} parsel".strip()
-        if r.get("_hareket_parseli"):
-            no += " • Hareket zinciri parseli"
-        self.detay_baslik.setText(f"{r.get('mahalle') or '-'} Mahallesi — {no}")
-        alanlar = [
-            ("Durum", r.get("status") or "Bilinmiyor"),
-            ("Alan", (str(r.get("alan")) + " m²") if r.get("alan") else "-"),
-            ("Nitelik", r.get("nitelik") or "-"),
-            ("İl / İlçe", f"{r.get('il') or '-'} / {r.get('ilce') or '-'}"),
-            ("Son kontrol", r.get("updated") or "-"),
-            ("İşlem", " ".join(str(r.get(k) or "") for k in ("islem_turu", "islem_tarihi")).strip() or "-"),
-            ("Yeni parseller", (r.get("yeni_parseller") or "-").replace("; ", ", ")),
+
+        mahalle = html.escape(str(r.get("mahalle") or "Mahalle bilgisi yok"))
+        ada = html.escape(str(r.get("ada") or "-"))
+        parsel = html.escape(str(r.get("parsel") or "-"))
+        durum = str(r.get("status") or "Bilinmiyor")
+        renkler = {
+            "Aktif": ("#DDF3E3", "#176B3A"),
+            "Pasif": ("#FCE6D5", "#A94F13"),
+            "Bekliyor": ("#E8EDF3", "#46596B"),
+            "Belirsiz": ("#E8EDF3", "#46596B"),
+            "Hata": ("#F8DEDE", "#A52D2D"),
+        }
+        arka, yazi = renkler.get(durum, ("#E8EDF3", "#46596B"))
+        self.detay_baslik.setText(f"{mahalle} — {ada} ada {parsel} parsel")
+        alan = r.get("alan")
+        try:
+            alan_metin = f"{float(alan):,.2f} m²".replace(",", "X").replace(".", ",").replace("X", ".") if alan not in (None, "") else "Belirtilmemiş"
+        except (TypeError, ValueError):
+            alan_metin = html.escape(str(alan))
+        nitelik = html.escape(str(r.get("nitelik") or "Belirtilmemiş"))
+        son_kontrol = html.escape(str(r.get("updated") or "Belirtilmemiş"))
+        islem_turu = html.escape(str(r.get("islem_turu") or "Belirtilmemiş"))
+        islem_tarihi = html.escape(str(r.get("islem_tarihi") or ""))
+        il_ilce = html.escape(f"{r.get('il') or '-'} / {r.get('ilce') or '-'}")
+        yeni = html.escape(str(r.get("yeni_parseller") or "Belirtilmemiş").replace("; ", ", "))
+        hareket = " · Hareket zinciri parseli" if r.get("_hareket_parseli") else ""
+        kart = [
+            "<div style='font-family:Segoe UI,Arial;color:#263746;'>",
+            f"<div style='margin:4px 0 10px;padding:7px 10px;border-radius:7px;background:{arka};color:{yazi};font-weight:700;'>{html.escape(durum)}{hareket}</div>",
+            "<table width='100%' cellspacing='0' cellpadding='4' style='border-collapse:collapse;'>",
+            f"<tr><td style='color:#718096;'>Parsel alanı</td><td align='right'><b>{alan_metin}</b></td></tr>",
+            f"<tr><td style='color:#718096;'>Nitelik</td><td align='right'><b>{nitelik}</b></td></tr>",
+            f"<tr><td style='color:#718096;'>İl / İlçe</td><td align='right'>{il_ilce}</td></tr>",
+            f"<tr><td style='color:#718096;'>Son kontrol</td><td align='right'>{son_kontrol}</td></tr>",
+            f"<tr><td style='color:#718096;'>İşlem türü</td><td align='right'>{islem_turu}</td></tr>",
+            f"<tr><td style='color:#718096;'>İşlem tarihi</td><td align='right'>{islem_tarihi or 'Belirtilmemiş'}</td></tr>",
+            f"<tr><td style='color:#718096;'>Yeni parseller</td><td align='right'>{yeni}</td></tr>",
+            "</table>",
         ]
         isler = self._fen_islerini_bul(r)
+        kart.append("<hr><div style='font-size:10pt;font-weight:700;margin:8px 0 5px;'>İLİŞKİLİ FEN KLASÖRÜ KAYITLARI</div>")
         if isler:
-            alanlar.extend([("", ""), ("İlişkili Fen işleri", "")])
-            for islem in isler[:8]:
-                kimlik = f"#{islem.get('work_id')}" if islem.get("work_id") else f"Fen #{islem.get('id')}"
+            for islem in isler[:10]:
+                kimlik = f"Fen #{islem.get('work_id')}" if islem.get("work_id") else f"Kayıt #{islem.get('id') or '-'}"
+                tur = html.escape(str(islem.get("tur") or "İşlem türü yok"))
+                tarih = html.escape(str(islem.get("tarih") or "Tarih yok"))
+                aciklama = html.escape(str(islem.get("aciklama") or islem.get("islem") or ""))
                 eski = ", ".join(f"{a}/{p}" for a, p in (islem.get("eski") or [])) or "–"
-                yeni = ", ".join(f"{a}/{p}" for a, p in (islem.get("yeni") or [])) or "–"
-                ozet = f"{kimlik} · {islem.get('tur') or 'İşlem'} · {islem.get('tarih') or 'Tarih yok'}"
-                alanlar.append((ozet, f"{eski} → {yeni}"))
+                yeni_is = ", ".join(f"{a}/{p}" for a, p in (islem.get("yeni") or [])) or "–"
+                ara = ", ".join(f"{a}/{p}" for a, p in (islem.get("ara") or []))
+                kart.append(
+                    "<div style='margin:5px 0;padding:7px;border:1px solid #D5DEE7;border-radius:6px;'>"
+                    f"<b>{html.escape(kimlik)} · {tur}</b><br>"
+                    f"<span style='color:#64748B;'>{tarih}</span><br>"
+                    f"<b>Eski:</b> {html.escape(eski)}<br>"
+                    f"<b>Yeni:</b> {html.escape(yeni_is)}"
+                    + (f"<br><b>Ara:</b> {html.escape(ara)}" if ara else "")
+                    + (f"<br><span style='color:#64748B;'>{aciklama}</span>" if aciklama else "")
+                    + "</div>"
+                )
+            if len(isler) > 10:
+                kart.append(f"<div style='color:#64748B;'>+ {len(isler)-10} ilişkili kayıt daha</div>")
         else:
-            alanlar.append(("Fen işi", "Bu parsel için eşleşen Fen klasörü kaydı bulunamadı."))
-        self.detay.setText("\n".join(f"{k}: {v}" if k else v for k, v in alanlar))
+            kart.append("<div style='color:#718096;'>Bu parsel için eşleşen Fen klasörü kaydı bulunamadı.</div>")
+        kart.append("</div>")
+        self.detay.setTextFormat(Qt.TextFormat.RichText)
+        self.detay.setText("".join(kart))
 
     def _fen_islerini_bul(self, r):
         hedef = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
