@@ -1453,9 +1453,13 @@ class KayitliParsellerHaritasi(QDialog):
         self._verileri_oku()
 
         ana = QVBoxLayout(self)
+        ana.setContentsMargins(16, 14, 16, 14)
+        ana.setSpacing(12)
         ust = QHBoxLayout()
+        ust.setSpacing(10)
         baslik = QLabel("Kayıtlı Parseller Haritası")
-        baslik.setStyleSheet("font-size:15pt;font-weight:700;")
+        baslik.setObjectName("v3HaritaBaslik")
+        baslik.setStyleSheet("font-size:16pt;font-weight:700;")
         ust.addWidget(baslik)
         self.sayac = QLabel()
         ust.addWidget(self.sayac)
@@ -1476,8 +1480,10 @@ class KayitliParsellerHaritasi(QDialog):
 
         govde = QSplitter(Qt.Orientation.Horizontal)
         sol = QWidget()
+        sol.setObjectName("v3HaritaKatmanPaneli")
         sol_ly = QVBoxLayout(sol)
-        sol_ly.setContentsMargins(8, 8, 8, 8)
+        sol_ly.setContentsMargins(12, 12, 12, 12)
+        sol_ly.setSpacing(9)
         sol_ly.addWidget(QLabel("KATMANLAR"))
         self.katman_turu = QComboBox()
         self.katman_turu.addItem("Mahallelere göre", "mahalle")
@@ -1533,7 +1539,10 @@ class KayitliParsellerHaritasi(QDialog):
         govde.addWidget(self.harita)
 
         yan = QWidget()
+        yan.setObjectName("v3HaritaDetayPaneli")
         yan_ly = QVBoxLayout(yan)
+        yan_ly.setContentsMargins(12, 12, 12, 12)
+        yan_ly.setSpacing(9)
         self.detay_baslik = QLabel("Parsel seçin")
         self.detay_baslik.setWordWrap(True)
         self.detay_baslik.setStyleSheet("font-size:12pt;font-weight:700;")
@@ -1618,6 +1627,15 @@ class KayitliParsellerHaritasi(QDialog):
         disari.addWidget(pdf)
         yan_ly.addLayout(disari)
         govde.addWidget(yan)
+        self.setStyleSheet(self.styleSheet() + """
+            QWidget#v3HaritaKatmanPaneli, QWidget#v3HaritaDetayPaneli {
+                background:palette(alternate-base); border:1px solid palette(mid); border-radius:10px;
+            }
+            QLabel#v3HaritaBaslik { padding:2px 0 5px 0; }
+            QLineEdit, QComboBox { min-height:29px; padding:3px 8px; border-radius:6px; }
+            QPushButton { min-height:30px; padding:4px 10px; border-radius:7px; }
+            QListWidget { border:1px solid palette(mid); border-radius:7px; padding:3px; }
+        """)
         govde.setStretchFactor(0, 0)
         govde.setStretchFactor(1, 1)
         govde.setStretchFactor(2, 0)
@@ -3652,7 +3670,11 @@ class App(QMainWindow):
         ana.addLayout(bar)
 
         form = QGroupBox("Elle parsel ekle")
+        form.setObjectName("v3ParselForm")
         izgara = QGridLayout(form)
+        izgara.setContentsMargins(14, 18, 14, 12)
+        izgara.setHorizontalSpacing(12)
+        izgara.setVerticalSpacing(7)
         self.vars = {}
         for i, (etiket, key) in enumerate((("İl", "il"), ("İlçe", "ilce"), ("Mahalle", "mahalle"), ("Ada", "ada"), ("Parsel", "parsel"))):
             _e = QLabel(etiket)
@@ -3681,7 +3703,10 @@ class App(QMainWindow):
         for anahtar, baslik in (("toplam", "Toplam"), ("aktif", "Aktif"), ("pasif", "Pasif"),
                                 ("bekleyen", "Bekleyen"), ("gorunen", "Listelenen")):
             etiket = QLabel(f"{baslik}: 0")
-            etiket.setStyleSheet("QLabel{padding:6px 10px;border:1px solid palette(mid);border-radius:6px;font-weight:600;}")
+            etiket.setObjectName("v3ParselSayac")
+            etiket.setMinimumHeight(34)
+            etiket.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            etiket.setStyleSheet("QLabel#v3ParselSayac{padding:6px 12px;border:1px solid palette(mid);border-radius:8px;font-weight:700;}")
             self.parsel_sayac_etiketleri[anahtar] = etiket
             sayac_bar.addWidget(etiket)
         sayac_bar.addStretch(1)
@@ -3719,6 +3744,7 @@ class App(QMainWindow):
 
         self.model = ParselModel(self.pal)
         self.tree = QTableView()
+        self.tree.setObjectName("v3ParselTablo")
         self.tree.setModel(self.model)
         # V2: sütun başlıklarına tıklayarak sıralama; sayısal alanlar sayısal sıralanır.
         self.tree.setSortingEnabled(True)
@@ -3763,13 +3789,15 @@ class App(QMainWindow):
 
         # V2: tablo yanında seçili parsele ait canlı özet paneli.
         self.parsel_panel = QFrame()
+        self.parsel_panel.setObjectName("v3ParselDetayPanel")
         self.parsel_panel.setMinimumWidth(250)
         self.parsel_panel.setMaximumWidth(390)
         self.parsel_panel.setFrameShape(QFrame.Shape.StyledPanel)
         panel_ly = QVBoxLayout(self.parsel_panel)
         panel_ly.setContentsMargins(14, 14, 14, 14)
         panel_ly.setSpacing(9)
-        self.panel_baslik = QLabel("Parsel Detayı")
+        self.panel_baslik = QLabel("Seçili Parsel")
+        self.panel_baslik.setObjectName("v3ParselPanelTitle")
         self.panel_baslik.setStyleSheet("font-size:13pt;font-weight:700;")
         panel_ly.addWidget(self.panel_baslik)
         self.panel_durum = QLabel("Listeden bir parsel seçin")
@@ -3826,6 +3854,19 @@ class App(QMainWindow):
         alt_bar.addWidget(self.btn("Seçili satırları sorgula", lambda: self.start_queries(secili=True)))
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
+        # V3: TKGM ekranını ana belediye arayüzüyle aynı kart/başlık diline yaklaştır.
+        v3_qss = """
+            QGroupBox#v3ParselForm { border:1px solid palette(mid); border-radius:10px; margin-top:10px; padding-top:8px; font-weight:700; }
+            QGroupBox#v3ParselForm::title { subcontrol-origin:margin; left:14px; padding:0 6px; }
+            QLabel#v3ParselSayac { background:palette(base); }
+            QFrame#v3ParselDetayPanel { background:palette(alternate-base); border:1px solid palette(mid); border-radius:12px; }
+            QLabel#v3ParselPanelTitle { padding-bottom:5px; }
+            QTableView#v3ParselTablo { border:1px solid palette(mid); border-radius:9px; gridline-color:palette(mid); padding:3px; }
+            QTableView#v3ParselTablo QHeaderView::section { padding:8px 7px; border:0; border-bottom:1px solid palette(mid); font-weight:700; }
+            QLineEdit, QComboBox, QSpinBox { min-height:29px; padding:3px 8px; border-radius:6px; }
+            QPushButton { min-height:30px; padding:4px 11px; border-radius:7px; }
+        """
+        self.setStyleSheet(self.styleSheet() + v3_qss)
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
 
     def sutun_menusu_ac(self, konum):
