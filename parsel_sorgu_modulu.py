@@ -1284,17 +1284,6 @@ class ParselHaritaAlani(QWidget):
         p.end()
 
 
-class ParselDurumSatirDelegate(QStyledItemDelegate):
-    """Qt stilinden bağımsız biçimde her hücrenin satır zeminini doğrudan boyar."""
-    def paint(self, painter, option, index):
-        renk = index.data(Qt.ItemDataRole.UserRole)
-        painter.save()
-        if renk:
-            painter.fillRect(option.rect, QColor(renk))
-            option = QStyleOptionViewItem(option)
-            option.backgroundBrush = QBrush(Qt.BrushStyle.NoBrush)
-        super().paint(painter, option, index)
-        painter.restore()
 
 
 class GrafikAlani(QWidget):
@@ -1543,8 +1532,7 @@ class Detay(QDialog):
         tablo.setWordWrap(True)
         tablo.setSortingEnabled(False)
         tablo.setShowGrid(False)
-        tablo.setItemDelegate(ParselDurumSatirDelegate(tablo))
-        tablo.setStyleSheet("QTableWidget { background: transparent; } QTableWidget::item { padding: 7px 6px; border: 0px; } QTableWidget::item:selected { border: 1px solid #FFFFFF; }")
+        tablo.setStyleSheet("QTableWidget::item { padding: 7px 6px; }")
         koyu = QColor(self.pal.get("cv_bg", "#FFFFFF")).lightness() < 115
         # Zaman çizelgesindeki belirgin kart renklerine yakın, tüm satıra uygulanan güçlü tonlar.
         renkler = {
