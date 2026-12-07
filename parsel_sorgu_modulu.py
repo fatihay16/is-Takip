@@ -1403,6 +1403,23 @@ class KayitliParsellerHaritasi(QDialog):
         self.katman_turu.addItem("Fen işlerine göre", "is")
         self.katman_turu.currentIndexChanged.connect(self.katmanlari_doldur)
         sol_ly.addWidget(self.katman_turu)
+        # Harita katmanları bağımsız açılıp kapatılabilir.
+        self.katman_aktif = QCheckBox("Aktif parseller")
+        self.katman_pasif = QCheckBox("Pasif parseller")
+        self.katman_hareket = QCheckBox("Hareket zinciri parselleri")
+        self.katman_diger = QCheckBox("Diğer / belirsiz")
+        for cb in (self.katman_aktif, self.katman_pasif, self.katman_hareket, self.katman_diger):
+            cb.setChecked(True)
+            cb.toggled.connect(self.filtrele)
+            sol_ly.addWidget(cb)
+        self.komsu_vurgula = QCheckBox("Seçili parselin komşularını vurgula")
+        self.komsu_vurgula.setChecked(True)
+        self.komsu_vurgula.toggled.connect(lambda _=False: self._komsulari_vurgula())
+        sol_ly.addWidget(self.komsu_vurgula)
+        self.hareket_oklari = QCheckBox("Parsel hareket oklarını göster")
+        self.hareket_oklari.setChecked(True)
+        self.hareket_oklari.toggled.connect(self._ciz)
+        sol_ly.addWidget(self.hareket_oklari)
         self.katman_listesi = QListWidget()
         self.katman_listesi.currentItemChanged.connect(self.filtrele)
         sol_ly.addWidget(self.katman_listesi, 1)
@@ -1554,6 +1571,7 @@ class KayitliParsellerHaritasi(QDialog):
                         alt_kayit["mahalle"] = r.get("mahalle")
                         alt_kayit["status"] = alt.get("durum") or r.get("status")
                         alt_kayit["_hareket_parseli"] = True
+                        alt_kayit["_hareket_koku"] = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
                         self.kayitlar.append({"kayit": alt_kayit, "ringler": ar})
 
     def katmanlari_doldur(self, *_):
@@ -1611,6 +1629,17 @@ class KayitliParsellerHaritasi(QDialog):
                 continue
             if durum != "tum" and str(r.get("status") or "Bekliyor") != durum:
                 continue
+            if r.get("_hareket_parseli"):
+                if not self.katman_hareket.isChecked():
+                    continue
+            else:
+                st = katla(str(r.get("status") or "Bekliyor"))
+                if st == "aktif" and not self.katman_aktif.isChecked():
+                    continue
+                if st == "pasif" and not self.katman_pasif.isChecked():
+                    continue
+                if st not in ("aktif", "pasif") and not self.katman_diger.isChecked():
+                    continue
             if secim and secim[0] == "mahalle" and katla(str(r.get("mahalle") or "")) != secim[1]:
                 continue
             if secim and secim[0] == "is" and self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel")) not in secim[1]:
@@ -1620,8 +1649,9 @@ class KayitliParsellerHaritasi(QDialog):
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel")
         self._ciz()
 
-    def _ciz(self):
+    def _ciz(self, *_):
         self.secili_kayit, self.secili_sekil = None, None
+        self.sekil_kayitlari = []
         self.sahne.clear()
         noktalar = [p for item in self.gosterilen for ring in item["ringler"] for p in ring]
         if not noktalar:
@@ -1636,16 +1666,43 @@ class KayitliParsellerHaritasi(QDialog):
         xcarpan = max(math.cos(math.radians(orta_lat)), 0.15)
         genislik, yukseklik = 1200.0, 850.0
         olcek = min(genislik / (dx * xcarpan), yukseklik / dy)
+        merkezler, hedefler = {}, []
         for item in self.gosterilen:
             r = item["kayit"]
             st = str(r.get("status") or "Bekliyor")
             zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
             if r.get("_hareket_parseli"):
                 zemin, kenar = "#E7E0F7", "#7555A5"
+            tum_noktalar = [p for ring in item["ringler"] for p in ring]
             for ring in item["ringler"]:
                 pol = QPolygonF([QPointF((x-minx)*xcarpan*olcek, (maxy-y)*olcek) for x, y in ring])
                 oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi, self.parsel_yakinlas)
                 self.sahne.addItem(oge)
+                self.sekil_kayitlari.append(oge)
+            if tum_noktalar:
+                mx = sum(p[0] for p in tum_noktalar) / len(tum_noktalar)
+                my = sum(p[1] for p in tum_noktalar) / len(tum_noktalar)
+                merkez = QPointF((mx-minx)*xcarpan*olcek, (maxy-my)*olcek)
+                if r.get("_hareket_parseli"):
+                    hedefler.append((r, merkez))
+                else:
+                    merkezler[self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))] = merkez
+        # Eski parselden devam parsellerine yönlü bağlantı çizgileri.
+        if self.hareket_oklari.isChecked():
+            for r, bitis in hedefler:
+                baslangic = merkezler.get(r.get("_hareket_koku"))
+                if baslangic is None:
+                    continue
+                dx, dy = bitis.x() - baslangic.x(), bitis.y() - baslangic.y()
+                aci = math.atan2(dy, dx)
+                uzunluk = max(7.0, min(16.0, math.hypot(dx, dy) * 0.12))
+                self.sahne.addLine(baslangic.x(), baslangic.y(), bitis.x(), bitis.y(),
+                                   QPen(QColor("#7046A8"), 2, Qt.PenStyle.DashLine)).setZValue(-2)
+                uc = QPolygonF([bitis,
+                    QPointF(bitis.x()-uzunluk*math.cos(aci-0.55), bitis.y()-uzunluk*math.sin(aci-0.55)),
+                    QPointF(bitis.x()-uzunluk*math.cos(aci+0.55), bitis.y()-uzunluk*math.sin(aci+0.55))])
+                ok = self.sahne.addPolygon(uc, QPen(QColor("#7046A8"), 1), QBrush(QColor("#7046A8")))
+                ok.setZValue(-1)
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel • Fare tekerleğiyle yakınlaşın")
@@ -1656,8 +1713,34 @@ class KayitliParsellerHaritasi(QDialog):
             self.harita.fitInView(self.sahne.itemsBoundingRect().adjusted(-20, -20, 20, 20),
                                   Qt.AspectRatioMode.KeepAspectRatio)
 
+    def _komsulari_vurgula(self):
+        """Seçili parseli mavi, aynı mahallede sınırları yakındaki parselleri sarı gösterir."""
+        if not hasattr(self, "sekil_kayitlari"):
+            return
+        secili = self.secili_sekil
+        hedef = secili.sceneBoundingRect() if secili else None
+        if hedef and self.komsu_vurgula.isChecked():
+            tx = max(hedef.width() * 0.08, 0.0001)
+            ty = max(hedef.height() * 0.08, 0.0001)
+            yakin_alan = hedef.adjusted(-tx, -ty, tx, ty)
+        else:
+            yakin_alan = None
+        for sekil in self.sekil_kayitlari:
+            r = sekil.kayit
+            st = str(r.get("status") or "Bekliyor")
+            zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
+            if r.get("_hareket_parseli"):
+                zemin, kenar = "#E7E0F7", "#7555A5"
+            if sekil is secili:
+                zemin, kenar = "#B9D9FF", "#075DB5"
+            elif yakin_alan and katla(str(r.get("mahalle") or "")) == katla(str(secili.kayit.get("mahalle") or "")) and yakin_alan.intersects(sekil.sceneBoundingRect()):
+                zemin, kenar = "#FFF0A8", "#C28A00"
+            sekil.setBrush(QBrush(QColor(zemin)))
+            sekil.setPen(QPen(QColor(kenar), 2 if sekil is secili else 1))
+
     def parsel_secildi(self, r, oge=None):
         self.secili_kayit, self.secili_sekil = r, oge
+        self._komsulari_vurgula()
         no = f"{r.get('ada') or ''} ada {r.get('parsel') or ''} parsel".strip()
         if r.get("_hareket_parseli"):
             no += " • Hareket zinciri parseli"
