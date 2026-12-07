@@ -389,6 +389,14 @@ QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
 QWidget#v3KayitTarihFiltreleri {{
     background:transparent;
 }}
+QLabel#v3KayitSecimRozeti {{
+    background:{t['BASLIK']}; color:{t['SOLUK']};
+    border:1px solid {t['KENAR']}; border-radius:9px;
+    padding:7px 12px; font-size:8.5pt; font-weight:750;
+}}
+QLabel#v3KayitSecimRozeti[secimVar="true"] {{
+    background:{t['VURGU']}; color:#FFFFFF; border-color:{t['VURGU']};
+}}
 QTableView#v3KayitTablosu {{
     background:{t['KART']}; color:{t['METIN']};
     border:1px solid {t['KENAR']}; border-radius:12px;
