@@ -3524,14 +3524,17 @@ class HareketAyar(QDialog):
         y.setObjectName("v3DialogAciklama")
         ly.addWidget(y)
         self.var = QLineEdit(ayar_oku("hareket_url"))
-        self.var.setMinimumHeight(36)
+        self.var.setObjectName("v3HareketAdres")
+        self.var.setPlaceholderText("TKGM parsel hareket servisi adresi")
+        self.var.setMinimumHeight(38)
         ly.addWidget(self.var)
         satir = QHBoxLayout()
         satir.addStretch(1)
         for ad, fn in (("Örnek adresi şablona çevir", self.cevir), ("Kaydet", self.kaydet),
                        ("Temizle (servisi kapat)", lambda: self.var.setText(""))):
             b = QPushButton(ad)
-            b.setMinimumHeight(34)
+            b.setObjectName("v3HareketIslem")
+            b.setMinimumHeight(36)
             b.clicked.connect(fn)
             satir.addWidget(b)
         satir.addStretch(1)
@@ -3578,6 +3581,7 @@ class MahalleEslestir(QDialog):
         for i, ad in enumerate(adlar):
             izgara.addWidget(QLabel(ad), i, 0)
             c = QComboBox()
+            c.setObjectName("v3MahalleEslesmeSecim")
             c.addItems(["(atla)"] + list(tkgm_adlar))
             c.setMinimumWidth(300)
             c.setMinimumHeight(32)
@@ -3585,7 +3589,8 @@ class MahalleEslestir(QDialog):
             self.vars[ad] = c
         ly.addLayout(izgara)
         b = QPushButton("Eşleştirmeleri Uygula")
-        b.setMinimumHeight(36)
+        b.setObjectName("v3MahalleEslesmeUygula")
+        b.setMinimumHeight(38)
         b.clicked.connect(self._tamam)
         ly.addWidget(b, 0, Qt.AlignmentFlag.AlignRight)
 
