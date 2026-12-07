@@ -418,7 +418,10 @@ QScrollBar::handle:hover {{ background:{t['SOLUK']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width:0px; height:0px; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background:transparent; }}
 
-QSplitter::handle {{ background:transparent; }}
+QSplitter::handle {{ background:{t['KENAR']}; border-radius:2px; }}
+QSplitter::handle:horizontal {{ width:5px; margin:3px 1px; }}
+QSplitter::handle:vertical {{ height:5px; margin:1px 3px; }}
+QSplitter::handle:hover {{ background:{t['VURGU']}; }}
 QProgressBar {{ background:{t['KENAR']}; border:none; border-radius:5px; }}
 QProgressBar::chunk {{ background:{t['VURGU']}; border-radius:5px; }}
 QLabel#hap {{ border-radius:9px; padding:2px 10px; font-weight:bold; }}
