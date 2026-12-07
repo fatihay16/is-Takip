@@ -154,13 +154,16 @@ class Form(QtWidgets.QDialog):
         self.app, self.rid = app, rid
         self.setWindowTitle("Yeni kayıt (çoğaltılan satırdan)" if kopya else ("Kayıt" if rid else "Yeni kayıt"))
         self.setModal(True)
+        self.setObjectName("v3KayitFormu")
+        self.resize(760, 620)
         kaynak = rid or kopya
         satir = ek.q(f"SELECT {','.join(ek.KEYS)} FROM kayit WHERE id=?", (kaynak,)) if kaynak else []
         row = satir[0] if satir else None
         self.w = {}
         g = QtWidgets.QGridLayout(self)
-        g.setContentsMargins(14, 12, 14, 12)
-        g.setVerticalSpacing(7)
+        g.setContentsMargins(22, 20, 22, 18)
+        g.setHorizontalSpacing(14)
+        g.setVerticalSpacing(10)
         for i, (k, l, t) in enumerate(ek.FIELDS):
             et = QtWidgets.QLabel(l)
             et.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -170,9 +173,11 @@ class Form(QtWidgets.QDialog):
                 w = app.liste_combo(t[6:])
                 w.setEditText(deger)
                 w.setMinimumWidth(430)
+                w.setMinimumHeight(36)
             else:
                 w = QtWidgets.QLineEdit(deger)
                 w.setMinimumWidth(430)
+                w.setMinimumHeight(36)
             self.w[k] = w
             g.addWidget(w, i, 1)
             if t == "dosya":
@@ -254,11 +259,14 @@ class TopluGuncelle(QtWidgets.QDialog):
         self.app, self.ids = app, ids
         self.setWindowTitle(f"Toplu Güncelle ({len(ids)} kayıt)")
         self.setModal(True)
+        self.setObjectName("v3TopluGuncelle")
+        self.resize(680, 470)
         self.sec, self.w = {}, {}
         tur = {f[0]: f[2] for f in ek.FIELDS}
         g = QtWidgets.QGridLayout(self)
-        g.setContentsMargins(14, 12, 14, 12)
-        g.setVerticalSpacing(7)
+        g.setContentsMargins(22, 20, 22, 18)
+        g.setHorizontalSpacing(14)
+        g.setVerticalSpacing(10)
         bilgi = QtWidgets.QLabel(f"{len(ids)} kayıtta yalnızca işaretlediğiniz alanlar değiştirilir.\n"
                                  "(Değer yazınca kutu kendiliğinden işaretlenir; boş değerle işaretlerseniz alan temizlenir.)")
         g.addWidget(bilgi, 0, 0, 1, 3)
@@ -318,7 +326,8 @@ class Listeler(QtWidgets.QDialog):
         self.app = app
         self.setWindowTitle("Seçim Listeleri")
         self.setModal(True)
-        self.resize(420, 560)
+        self.setObjectName("v3SecimListeleri")
+        self.resize(480, 600)
         v = QtWidgets.QVBoxLayout(self)
         self.cb = QtWidgets.QComboBox()
         self.cb.addItems(list(ek.LT.values()))
@@ -507,7 +516,8 @@ class Silinenler(QtWidgets.QDialog):
         silinen_hazirla()
         self.setWindowTitle("Son Silinenler (90 gün saklanır)")
         self.setModal(True)
-        self.resize(960, 480)
+        self.setObjectName("v3SonSilinenler")
+        self.resize(1040, 540)
         v = QtWidgets.QVBoxLayout(self)
         self.tv = _kolon_tablo(app, [ad for _, ad in self.SUTUN], [140] + [115] * 7)
         v.addWidget(self.tv, 1)
@@ -582,7 +592,8 @@ class PasifListe(QtWidgets.QDialog):
         self.kayitlar = {}
         self.setWindowTitle("Pasif Parseller")
         self.setModal(True)
-        self.resize(1280, 560)
+        self.setObjectName("v3PasifParseller")
+        self.resize(1320, 600)
         v = QtWidgets.QVBoxLayout(self)
         h = QtWidgets.QHBoxLayout()
         h.addWidget(QtWidgets.QLabel("Ara:"))
@@ -681,6 +692,7 @@ class RaporAyar(QtWidgets.QDialog):
         self.app = app
         self.setWindowTitle("Rapor başlığı ve imza ayarları")
         self.setModal(True)
+        self.setObjectName("v3RaporAyar")
         g = QtWidgets.QGridLayout(self)
         g.setContentsMargins(14, 12, 14, 12)
         g.setVerticalSpacing(7)
