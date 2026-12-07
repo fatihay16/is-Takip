@@ -13,7 +13,7 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
 from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer)
-from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction
+from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction, QImage, QPdfWriter, QPageSize, QPageLayout
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
@@ -1462,6 +1462,14 @@ class KayitliParsellerHaritasi(QDialog):
         tumune = QPushButton("Katmanın tamamını göster")
         tumune.clicked.connect(self.harita_sigdir)
         yan_ly.addWidget(tumune)
+        disari = QHBoxLayout()
+        png = QPushButton("PNG dışa aktar")
+        png.clicked.connect(self.png_disa_aktar)
+        pdf = QPushButton("PDF dışa aktar")
+        pdf.clicked.connect(self.pdf_disa_aktar)
+        disari.addWidget(png)
+        disari.addWidget(pdf)
+        yan_ly.addLayout(disari)
         govde.addWidget(yan)
         govde.setStretchFactor(0, 0)
         govde.setStretchFactor(1, 1)
@@ -1703,9 +1711,91 @@ class KayitliParsellerHaritasi(QDialog):
                     QPointF(bitis.x()-uzunluk*math.cos(aci+0.55), bitis.y()-uzunluk*math.sin(aci+0.55))])
                 ok = self.sahne.addPolygon(uc, QPen(QColor("#7046A8"), 1), QBrush(QColor("#7046A8")))
                 ok.setZValue(-1)
+        self._harita_isaretleri_ekle(olcek, orta_lat)
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel • Fare tekerleğiyle yakınlaşın")
+
+    def _harita_isaretleri_ekle(self, olcek, orta_lat):
+        """Yaklaşık metre ölçeği ve kuzey oku; çizimle birlikte dışa aktarılır."""
+        metre_basina = olcek / 110540.0
+        hedef_metre = 140.0 / max(metre_basina, 1e-12)
+        taban = 10 ** math.floor(math.log10(max(hedef_metre, 1)))
+        katsayi = hedef_metre / taban
+        guzel = 1 if katsayi < 1.5 else 2 if katsayi < 3.5 else 5 if katsayi < 7.5 else 10
+        metre = guzel * taban
+        uzunluk = metre * metre_basina
+        x0, y0 = 35.0, 815.0
+        kalin = QPen(QColor("#263746"), 3)
+        self.sahne.addLine(x0, y0, x0 + uzunluk, y0, kalin).setZValue(20)
+        self.sahne.addLine(x0, y0 - 7, x0, y0 + 7, kalin).setZValue(20)
+        self.sahne.addLine(x0 + uzunluk, y0 - 7, x0 + uzunluk, y0 + 7, kalin).setZValue(20)
+        etiket = self.sahne.addText(f"{metre:g} m")
+        etiket.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+        etiket.setDefaultTextColor(QColor("#263746"))
+        etiket.setPos(x0, y0 - 27)
+        etiket.setZValue(20)
+        # Kuzey oku: haritanın üst sağ köşesinde sabit boyutlu işaret.
+        nx, ny = 1150.0, 58.0
+        self.sahne.addLine(nx, ny + 28, nx, ny - 12, QPen(QColor("#263746"), 2.5)).setZValue(20)
+        uc = QPolygonF([QPointF(nx, ny - 22), QPointF(nx - 8, ny - 7), QPointF(nx + 8, ny - 7)])
+        ok = self.sahne.addPolygon(uc, QPen(QColor("#263746"), 1), QBrush(QColor("#263746")))
+        ok.setZValue(20)
+        kuzey = self.sahne.addText("K")
+        kuzey.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        kuzey.setDefaultTextColor(QColor("#263746"))
+        kuzey.setPos(nx - 5, ny + 28)
+        kuzey.setZValue(20)
+
+    def _disari_aktarim_bilgisi(self):
+        secim = self.katman_listesi.currentItem().text() if self.katman_listesi.currentItem() else "Tüm katmanlar"
+        return f"{secim} | {len(self.gosterilen)} parsel | {datetime.now().strftime('%d.%m.%Y %H:%M')}"
+
+    def png_disa_aktar(self):
+        if not self.gosterilen:
+            QMessageBox.information(self, "Dışa aktarma", "Dışa aktarılacak çizilebilir parsel bulunamadı.")
+            return
+        yol, _ = QFileDialog.getSaveFileName(self, "Haritayı PNG olarak kaydet", "parsel_haritasi.png", "PNG Görseli (*.png)")
+        if not yol:
+            return
+        if not yol.lower().endswith(".png"):
+            yol += ".png"
+        alan = self.sahne.itemsBoundingRect().adjusted(-25, -25, 25, 25)
+        oran = min(2400 / max(alan.width(), 1), 1800 / max(alan.height(), 1))
+        resim = QImage(max(1, int(alan.width() * oran)), max(1, int(alan.height() * oran)), QImage.Format.Format_ARGB32)
+        resim.fill(QColor("#F5F7FA"))
+        painter = QPainter(resim)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.sahne.render(painter, QRectF(0, 0, resim.width(), resim.height()), alan)
+        painter.end()
+        if not resim.save(yol, "PNG"):
+            QMessageBox.warning(self, "Dışa aktarma", "PNG dosyası kaydedilemedi.")
+            return
+        QMessageBox.information(self, "Dışa aktarma", f"Harita PNG olarak kaydedildi.\n{yol}")
+
+    def pdf_disa_aktar(self):
+        if not self.gosterilen:
+            QMessageBox.information(self, "Dışa aktarma", "Dışa aktarılacak çizilebilir parsel bulunamadı.")
+            return
+        yol, _ = QFileDialog.getSaveFileName(self, "Haritayı PDF olarak kaydet", "parsel_haritasi.pdf", "PDF Belgesi (*.pdf)")
+        if not yol:
+            return
+        if not yol.lower().endswith(".pdf"):
+            yol += ".pdf"
+        pdf = QPdfWriter(yol)
+        pdf.setResolution(180)
+        pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+        pdf.setPageOrientation(QPageLayout.Orientation.Landscape)
+        painter = QPainter(pdf)
+        if not painter.isActive():
+            QMessageBox.warning(self, "Dışa aktarma", "PDF dosyası oluşturulamadı.")
+            return
+        alan = self.sahne.itemsBoundingRect().adjusted(-25, -25, 25, 25)
+        hedef = QRectF(pdf.pageLayout().paintRectPixels(pdf.resolution()))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.sahne.render(painter, hedef, alan, Qt.AspectRatioMode.KeepAspectRatio)
+        painter.end()
+        QMessageBox.information(self, "Dışa aktarma", f"Harita PDF olarak kaydedildi.\n{yol}")
 
     def harita_sigdir(self):
         if self.sahne.items():
