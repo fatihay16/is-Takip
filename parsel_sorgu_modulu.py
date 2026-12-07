@@ -13,7 +13,7 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
 from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer)
-from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette
+from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
@@ -1714,6 +1714,13 @@ class App(QMainWindow):
         if _et:
             bs.setFont(_et.font_yap(8.5, kalin=True, aralik=0.5))
         self.tree.doubleClicked.connect(lambda _i: self.detay_ac())
+        # V2: tablo odaktayken klavye kısayolları.
+        self.kopyala_kisayol = QShortcut(QKeySequence("Ctrl+C"), self.tree)
+        self.kopyala_kisayol.activated.connect(self.secili_satirlari_kopyala)
+        self.detay_kisayol = QShortcut(QKeySequence("Ctrl+Return"), self.tree)
+        self.detay_kisayol.activated.connect(self.detay_ac)
+        self.detay_kisayol_yedek = QShortcut(QKeySequence("Ctrl+Enter"), self.tree)
+        self.detay_kisayol_yedek.activated.connect(self.detay_ac)
 
         # V2: tablo yanında seçili parsele ait canlı özet paneli.
         self.parsel_panel = QFrame()
