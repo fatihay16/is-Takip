@@ -1186,6 +1186,7 @@ class FenSekmesi(QtWidgets.QWidget):
         """Mevcut mahalle/ada/parsel sorgusunun sonuçlarını ikinci bir metin filtresiyle daralt."""
         aranan = self.sonuc_ara.text().strip().casefold() if hasattr(self, "sonuc_ara") else ""
         gorunen = 0
+        ilk_gorunen = None
         for satir in range(self.tv.rowCount()):
             metin = " ".join(
                 self.tv.item(satir, sutun).text()
@@ -1196,6 +1197,14 @@ class FenSekmesi(QtWidgets.QWidget):
             self.tv.setRowHidden(satir, gizle)
             if not gizle:
                 gorunen += 1
+                if ilk_gorunen is None:
+                    ilk_gorunen = satir
+        secimler = self.tv.selectionModel().selectedRows()
+        if not secimler or self.tv.isRowHidden(secimler[0].row()):
+            if ilk_gorunen is not None:
+                self.tv.selectRow(ilk_gorunen)
+            else:
+                self.tv.clearSelection()
         toplam = self.tv.rowCount()
         self.say.setText(
             f"{gorunen} / {toplam} kayıt gösteriliyor" if aranan
