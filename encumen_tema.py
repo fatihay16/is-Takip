@@ -524,6 +524,42 @@ QDialog#v3FenIslemDialog QPushButton {{
     min-height:32px; padding:6px 14px;
 }}
 
+/* ---- V3 harita ve parsel yardımcı yüzeyleri */
+QDialog#v3GeometrisizDialog QTableWidget#v3GeometrisizTablo {{
+    border-radius:10px; alternate-background-color:{t['BASLIK']};
+}}
+QDialog#v3GeometrisizDialog QPushButton#v3GeometrisizKapat {{
+    min-height:32px; padding:6px 18px; font-weight:600;
+}}
+QGroupBox#v3ParselForm {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:11px;
+    margin-top:13px; padding:10px;
+}}
+QGroupBox#v3ParselForm::title {{
+    color:{t['VURGU_K']}; font-weight:700; padding:0px 7px;
+}}
+QLabel#v3ParselFormEtiket {{
+    color:{t['SOLUK']}; font-weight:600;
+}}
+QGroupBox#v3ParselForm QLineEdit,
+QGroupBox#v3ParselForm QComboBox {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:6px 9px; min-height:24px;
+}}
+QGroupBox#v3ParselForm QLineEdit:focus,
+QGroupBox#v3ParselForm QComboBox:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QFrame#v3ParselDetayPanel {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:12px;
+}}
+QLabel#v3ParselPanelTitle {{
+    color:{t['METIN']}; font-size:14px; font-weight:700;
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
