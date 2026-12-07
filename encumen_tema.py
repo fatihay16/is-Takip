@@ -390,7 +390,24 @@ QWidget#v3KayitTarihFiltreleri {{
     background:transparent;
 }}
 QTableView#v3KayitTablosu {{
-    border-radius:11px; alternate-background-color:{t['BASLIK']};
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:12px;
+    alternate-background-color:{t['BASLIK']};
+    selection-background-color:{t['SEC']}; selection-color:{t['METIN']};
+    font-size:9.5pt;
+}}
+QTableView#v3KayitTablosu::item {{
+    padding:5px 8px;
+    border-bottom:1px solid {t['KENAR']};
+}}
+QTableView#v3KayitTablosu::item:hover {{
+    background:{t['BHOV']};
+}}
+QTableView#v3KayitTablosu QHeaderView::section {{
+    background:{t['BASLIK']}; color:{t['METIN']};
+    padding:10px 9px; min-height:34px;
+    border:none; border-bottom:2px solid {t['KENAR']};
+    font-size:9pt; font-weight:700;
 }}
 QDialog#v3KayitFormu QLineEdit, QDialog#v3KayitFormu QComboBox,
 QDialog#v3TopluGuncelle QLineEdit, QDialog#v3TopluGuncelle QComboBox,
