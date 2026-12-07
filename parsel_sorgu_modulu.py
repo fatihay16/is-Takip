@@ -1621,7 +1621,34 @@ class Detay(QDialog):
                   p.get("islem_turu") or "-"), durum == "Pasif")
                 for p in kayitlar
             ]
-            kutu_ly.addWidget(_tablo_yap(basliklar, genislikler, satirlar, self.pal["pasif_satir_fg"]))
+            tablo = _tablo_yap(basliklar, genislikler, satirlar, self.pal["pasif_satir_fg"])
+            # Durum rengini yalnız grup başlığında değil, satır hücrelerinde de göster.
+            hucre_renkleri = {
+                "Aktif": ("#edf7e9", "#203d25"),
+                "Pasif": ("#fff0e3", "#56351f"),
+                "Belirsiz": ("#fff9df", "#4d431e"),
+            }
+            if QColor(self.pal["cv_bg"]).lightness() < 115:
+                hucre_renkleri = {
+                    "Aktif": ("#203b2c", "#e2f4e7"),
+                    "Pasif": ("#49301e", "#ffead7"),
+                    "Belirsiz": ("#40391d", "#fff4c7"),
+                }
+            zemin, yazi = hucre_renkleri[durum]
+            for satir_no in range(tablo.rowCount()):
+                for sutun_no in range(tablo.columnCount()):
+                    oge = tablo.item(satir_no, sutun_no)
+                    if oge is not None:
+                        oge.setBackground(QColor(zemin))
+                        oge.setForeground(QColor(yazi))
+            tablo.setAlternatingRowColors(False)
+            tablo.setShowGrid(True)
+            tablo.setStyleSheet(
+                "QTableWidget { gridline-color:" + acik_renk +
+                "; background:" + self.pal["cv_bg"] + "; }"
+                "QHeaderView::section { font-weight:600; padding:5px; }"
+            )
+            kutu_ly.addWidget(tablo)
             ly.addWidget(kutu)
         ly.addStretch(1)
 
