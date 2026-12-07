@@ -1041,16 +1041,18 @@ class ParselSatirDelegate(QStyledItemDelegate):
             durum = str(model.satirlar[index.row()][1] or "").strip().casefold()
 
         renk = self.RENKLER.get(durum)
-        if renk is None:
+        secili = bool(option.state & QStyle.StateFlag.State_Selected)
+
+        # Seçim rengi bütün satırlarda aynı ve çok belirgin olsun.
+        # Özellikle aktif/pasif renkli satırlarda seçim vurgusu kaybolmasın.
+        if not secili and renk is None:
             super().paint(painter, option, index)
             return
 
-        # Bu iki durum için Qt/QSS'nin arka plan çizimine hiç bırakma:
-        # önce hücreyi kendimiz boya, ardından metni doğrudan çiz.
-        secili = bool(option.state & QStyle.StateFlag.State_Selected)
-        zemin = option.palette.color(QPalette.ColorRole.Highlight) if secili else renk
-        yazi = (option.palette.color(QPalette.ColorRole.HighlightedText)
-                if secili else QColor("#3B3020"))
+        # Seçili satır: güçlü mavi zemin + beyaz yazı.
+        # Seçili olmayan satır: aktif/pasif için mevcut durum rengi.
+        zemin = QColor("#1769D2") if secili else renk
+        yazi = QColor("#FFFFFF") if secili else QColor("#3B3020")
 
         painter.save()
         painter.setClipRect(option.rect)
@@ -1071,8 +1073,12 @@ class ParselSatirDelegate(QStyledItemDelegate):
         painter.drawText(metin_alani, hizalama, metin)
 
         # Hücreler arasındaki ince ayırıcı çizgiyi koru.
-        painter.setPen(QColor("#D8CFAF") if not secili else zemin.darker(115))
+        painter.setPen(QColor("#0D4FA8") if secili else QColor("#D8CFAF"))
         painter.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        if secili:
+            # Hücre kenarlarında ince açık çizgi; satırın tamamı seçili görünür.
+            painter.setPen(QColor("#8FC2FF"))
+            painter.drawLine(option.rect.topLeft(), option.rect.topRight())
         painter.restore()
 
 
@@ -3900,6 +3906,8 @@ class App(QMainWindow):
             QFrame#v3ParselDetayPanel { background:palette(alternate-base); border:1px solid palette(mid); border-radius:12px; }
             QLabel#v3ParselPanelTitle { padding-bottom:5px; }
             QTableView#v3ParselTablo { border:1px solid palette(mid); border-radius:9px; gridline-color:palette(mid); padding:3px; }
+            QTableView#v3ParselTablo::item:selected { background-color:#1769D2; color:#FFFFFF; }
+            QTableView#v3ParselTablo::item:focus { outline:1px solid #8FC2FF; }
             QTableView#v3ParselTablo QHeaderView::section { padding:8px 7px; border:0; border-bottom:1px solid palette(mid); font-weight:700; }
             QLineEdit, QComboBox, QSpinBox { min-height:29px; padding:3px 8px; border-radius:6px; }
             QPushButton { min-height:30px; padding:4px 11px; border-radius:7px; }
