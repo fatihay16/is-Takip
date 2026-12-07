@@ -1431,6 +1431,7 @@ class KayitliParsellerHaritasi(QDialog):
         self.resize(1450, 850)
         self.setMinimumSize(980, 620)
         self.kayitlar = []
+        self.geometrisiz_kayitlar = []
         self.gosterilen = []
         self.fen_kayitlari = list(fen_kayitlari or [])
         self.osm_onbellek = {}
@@ -1503,6 +1504,9 @@ class KayitliParsellerHaritasi(QDialog):
         self.katman_bilgi = QLabel("Bir mahalle veya iş seçerek haritayı daraltın.")
         self.katman_bilgi.setWordWrap(True)
         sol_ly.addWidget(self.katman_bilgi)
+        self.geometrisiz_dugme = QPushButton("Koordinatı olmayan kayıtlar")
+        self.geometrisiz_dugme.clicked.connect(self.geometrisizleri_goster)
+        sol_ly.addWidget(self.geometrisiz_dugme)
         sol.setMinimumWidth(190)
         sol.setMaximumWidth(270)
         govde.addWidget(sol)
@@ -1633,6 +1637,8 @@ class KayitliParsellerHaritasi(QDialog):
                 if len(pts) >= 3:
                     rings = [pts]
             self.kayitlar.append({"kayit": r, "ringler": rings})
+            if not rings:
+                self.geometrisiz_kayitlar.append(r)
             try:
                 devam = json.loads(r.get("devam_parseller") or "[]")
             except (TypeError, ValueError):
@@ -1735,7 +1741,44 @@ class KayitliParsellerHaritasi(QDialog):
             if item["ringler"]:
                 self.gosterilen.append(item)
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel")
+        if hasattr(self, "geometrisiz_dugme"):
+            self.geometrisiz_dugme.setText(f"Koordinatı olmayan kayıtlar ({len(self.geometrisiz_kayitlar)})")
+            self.geometrisiz_dugme.setEnabled(bool(self.geometrisiz_kayitlar))
         self._ciz()
+
+    def geometrisizleri_goster(self):
+        """Geometrisi bulunmayan kayıtları ayrı pencerede listeler; veritabanına dokunmaz."""
+        kayitlar = self.geometrisiz_kayitlar
+        pencere = QDialog(self)
+        pencere.setWindowTitle("Koordinatı Olmayan Parsel Kayıtları")
+        pencere.resize(850, 520)
+        yerlesim = QVBoxLayout(pencere)
+        aciklama = QLabel(
+            f"{len(kayitlar)} kayıt için çizilebilir parsel geometrisi bulunamadı. "
+            "Bu kayıtlar veritabanında korunur; liste yeni TKGM sorgusu başlatmaz."
+        )
+        aciklama.setWordWrap(True)
+        yerlesim.addWidget(aciklama)
+        tablo = QTableWidget(len(kayitlar), 6)
+        tablo.setHorizontalHeaderLabels(["İlçe", "Mahalle", "Ada", "Parsel", "Durum", "Nitelik"])
+        tablo.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        tablo.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        tablo.setAlternatingRowColors(True)
+        tablo.setSortingEnabled(True)
+        for satir, kayit in enumerate(kayitlar):
+            degerler = [
+                kayit.get("ilce"), kayit.get("mahalle"), kayit.get("ada"),
+                kayit.get("parsel"), kayit.get("status"), kayit.get("nitelik")
+            ]
+            for sutun, deger in enumerate(degerler):
+                tablo.setItem(satir, sutun, QTableWidgetItem(str(deger or "–")))
+        tablo.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        tablo.horizontalHeader().setStretchLastSection(True)
+        yerlesim.addWidget(tablo, 1)
+        kapat = QPushButton("Kapat")
+        kapat.clicked.connect(pencere.accept)
+        yerlesim.addWidget(kapat)
+        pencere.exec()
 
     def _ciz(self, *_):
         self._osm_nesil += 1  # Önceki katmanın geç gelen karo yanıtlarını geçersiz kıl.
