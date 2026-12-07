@@ -116,3 +116,14 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Filtre sonucunda kayıt yoksa boş/yanıltıcı dosya oluşturmak yerine bilgi mesajı gösterilir.
 - Veritabanına, kayıtların içeriğine ve TKGM sorgu akışına müdahale edilmez.
 - Kod GitHub V2 dalına işlendi; Windows/PySide6 üzerinde gerçek Excel açma testi bu oturumda yapılamadı.
+
+
+## V2 on ikinci paket — Parsel hareket zaman çizelgesi
+
+- Parsel detay penceresine ayrı bir "Zaman Çizelgesi" sekmesi eklendi.
+- Kayıtlı hareketler tarih bilgisi varsa kronolojik sıralanır; tarih bulunmayan kayıtlar listenin sonuna alınır.
+- Her hareket; parsel numarası, kayıtlı durum, tarih ve mevcut açıklamasıyla ayrı kartta gösterilir.
+- Tarih alanı bulunmayan hareketlerde tarih uydurulmaz; "Tarih bilgisi kayıtta yok" ifadesi gösterilir.
+- Kayıtlı hareket yoksa seçili parselin mevcut durumu ve eldeki açıklama gösterilir.
+- Görünüm salt okunurdur; TKGM'ye yeni istek göndermez ve veritabanını değiştirmez.
+- Kod GitHub V2 dalına işlendi; Windows/PySide6 üzerinde görsel ve gerçek veri testi bu oturumda yapılamadı.
