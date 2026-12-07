@@ -287,18 +287,26 @@ class TopluGuncelle(QtWidgets.QDialog):
         self.setWindowTitle(f"Toplu Güncelle ({len(ids)} kayıt)")
         self.setModal(True)
         self.setObjectName("v3TopluGuncelle")
-        self.resize(680, 470)
+        self.resize(720, 520)
         self.sec, self.w = {}, {}
         tur = {f[0]: f[2] for f in ek.FIELDS}
         g = QtWidgets.QGridLayout(self)
-        g.setContentsMargins(22, 20, 22, 18)
+        g.setContentsMargins(24, 20, 24, 20)
         g.setHorizontalSpacing(14)
-        g.setVerticalSpacing(10)
-        bilgi = QtWidgets.QLabel(f"{len(ids)} kayıtta yalnızca işaretlediğiniz alanlar değiştirilir.\n"
-                                 "(Değer yazınca kutu kendiliğinden işaretlenir; boş değerle işaretlerseniz alan temizlenir.)")
-        g.addWidget(bilgi, 0, 0, 1, 3)
-        for i, k in enumerate(self.ALANLAR, 1):
+        g.setVerticalSpacing(11)
+        baslik = QtWidgets.QLabel("Toplu kayıt güncelleme")
+        baslik.setObjectName("v3TopluBaslik")
+        bilgi = QtWidgets.QLabel(
+            f"{len(ids)} kayıt seçildi. Yalnızca işaretlediğiniz alanlar değiştirilecektir.\n"
+            "Bir alana değer yazdığınızda kutusu otomatik işaretlenir. İşaretli alanı boş bırakırsanız mevcut değer temizlenir."
+        )
+        bilgi.setObjectName("v3DialogAciklama")
+        bilgi.setWordWrap(True)
+        g.addWidget(baslik, 0, 0, 1, 3)
+        g.addWidget(bilgi, 1, 0, 1, 3)
+        for i, k in enumerate(self.ALANLAR, 2):
             cb = QtWidgets.QCheckBox(ek.LAB[k])
+            cb.setObjectName("v3TopluAlanSecimi")
             self.sec[k] = cb
             g.addWidget(cb, i, 0)
             if tur[k] and tur[k].startswith("liste:"):
@@ -309,12 +317,24 @@ class TopluGuncelle(QtWidgets.QDialog):
             else:
                 w = QtWidgets.QLineEdit()
                 w.textEdited.connect(lambda _, c=cb: c.setChecked(True))
-            w.setMinimumWidth(300)
+            w.setMinimumWidth(330)
+            w.setMinimumHeight(36)
+            w.setObjectName("v3TopluAlan")
             self.w[k] = w
             g.addWidget(w, i, 1)
             if k in ek.DATES:
                 g.addWidget(_dugme("Takvim", lambda k=k: self.takvim(k)), i, 2)
-        g.addWidget(_dugme("Uygula", self.uygula, "vurgu"), len(self.ALANLAR) + 1, 1, alignment=Qt.AlignmentFlag.AlignLeft)
+        ayirici = QtWidgets.QFrame()
+        ayirici.setObjectName("v3FormAyirici")
+        ayirici.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        g.addWidget(ayirici, len(self.ALANLAR) + 2, 0, 1, 3)
+        eylem = QtWidgets.QHBoxLayout()
+        eylem.addStretch(1)
+        eylem.addWidget(_dugme("Vazgeç", self.reject))
+        uygula = _dugme(f"{len(ids)} Kaydı Güncelle", self.uygula, "vurgu")
+        uygula.setObjectName("v3TopluUygula")
+        eylem.addWidget(uygula)
+        g.addLayout(eylem, len(self.ALANLAR) + 3, 0, 1, 3)
 
     def al(self, k):
         w = self.w[k]
@@ -356,7 +376,17 @@ class Listeler(QtWidgets.QDialog):
         self.setObjectName("v3SecimListeleri")
         self.resize(480, 600)
         v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(12)
+        baslik = QtWidgets.QLabel("Seçim Listelerini Yönet")
+        baslik.setObjectName("v3TopluBaslik")
+        aciklama = QtWidgets.QLabel("Kayıt formlarında kullanılan mahalle, işlem, müellif ve durum seçeneklerini buradan düzenleyebilirsiniz.")
+        aciklama.setObjectName("v3DialogAciklama")
+        aciklama.setWordWrap(True)
+        v.addWidget(baslik)
+        v.addWidget(aciklama)
         self.cb = QtWidgets.QComboBox()
+        self.cb.setMinimumHeight(36)
         self.cb.addItems(list(ek.LT.values()))
         self.cb.activated.connect(lambda _: self.yenile())
         v.addWidget(self.cb)
@@ -546,7 +576,17 @@ class Silinenler(QtWidgets.QDialog):
         self.setObjectName("v3SonSilinenler")
         self.resize(1040, 540)
         v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(20, 18, 20, 18)
+        v.setSpacing(12)
+        baslik = QtWidgets.QLabel("Silinen Kayıtlar")
+        baslik.setObjectName("v3TopluBaslik")
+        aciklama = QtWidgets.QLabel("Silinen kayıtlar 90 gün boyunca burada saklanır. Seçtiğiniz kayıtları geri getirebilir veya kalıcı olarak silebilirsiniz.")
+        aciklama.setObjectName("v3DialogAciklama")
+        aciklama.setWordWrap(True)
+        v.addWidget(baslik)
+        v.addWidget(aciklama)
         self.tv = _kolon_tablo(app, [ad for _, ad in self.SUTUN], [140] + [115] * 7)
+        self.tv.setObjectName("v3SilinenTablo")
         v.addWidget(self.tv, 1)
         h = QtWidgets.QHBoxLayout()
         h.addWidget(_dugme("Geri Getir", self.geri, "vurgu"))
