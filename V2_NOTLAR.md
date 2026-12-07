@@ -33,3 +33,17 @@ Bu commitler GitHub dalına işlendi; bu ortamda Windows masaüstü uygulaması 
 - “Parsel bilgisini kopyala” düğmesi seçili parselin konum ve numara bilgisini panoya kopyalar.
 - Panel yalnızca kayıtlı veriyi okur; seçme veya paneli açma sırasında TKGM'ye yeni sorgu göndermez.
 - Değişiklik yalnızca arayüz katmanındadır; SQLite tabloları, TKGM sorgu sayacı ve parsel_kontrol yazma akışı değiştirilmedi.
+
+
+## V2 üçüncü paket — Akıllı parsel filtreleri
+
+- Parsel Sorgu listesine hızlı filtreler eklendi: tüm parseller, sorgu bekleyenler, aktif, pasif, son 7 günde kontrol edilenler ve iş kaydına bağlı parseller.
+- Mahalle, ada, parsel, nitelik, işlem bilgisi ve iş kayıt numarası alanlarında anlık metin araması eklendi.
+- Filtre ve arama tercihleri yerel ayarlarda hatırlanır; temizle düğmesi tüm filtreleri kaldırır.
+- Filtreleme yalnızca ekrandaki listeyi etkiler; veritabanındaki kayıtları silmez/değiştirmez ve TKGM isteği göndermez.
+- Sağ detay paneli filtreleme sonrası da seçili satırın durumuna göre güncellenir.
+- Son 7 gün filtresi, tarih alanını ISO ve bilinen Türkçe tarih biçimlerinde okuyabilir.
+
+## Test durumu
+
+Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalıştırıp görsel veya gerçek veritabanı testi yapamadım. Kullanıcı testinde ilk olarak filtrelerin doğru sonuç verdiği ve filtre temizlenince tüm kayıtların geri geldiği kontrol edilmelidir.
