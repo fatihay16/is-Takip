@@ -761,8 +761,10 @@ class Kart(QtWidgets.QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tikla = tikla
         v = QtWidgets.QVBoxLayout(self)
-        v.setContentsMargins(18, 12, 18, 12)
-        v.setSpacing(2)
+        v.setContentsMargins(18, 14, 18, 14)
+        v.setSpacing(5)
+        self.setMinimumHeight(92)
+        self.setToolTip(f"{baslik} — ilgili kayıtları görüntülemek için tıklayın")
         self.sayi = QtWidgets.QLabel("–")
         self.sayi.setObjectName("kartSayi")
         self.sayi.setProperty("vurgu", vurgu)
@@ -1041,6 +1043,20 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen = QtWidgets.QVBoxLayout(kap)
         ana_duzen.setContentsMargins(16, 14, 16, 8)
         ana_duzen.setSpacing(10)
+
+        # --- sayfa başlığı
+        sayfa_baslik = QtWidgets.QHBoxLayout()
+        sayfa_baslik.setContentsMargins(2, 0, 2, 0)
+        sayfa_baslik.setSpacing(8)
+        sayfa_adi = QtWidgets.QLabel("İmar Uygulamaları")
+        sayfa_adi.setObjectName("v3PageTitle")
+        sayfa_aciklama = QtWidgets.QLabel("İşlemler, kayıt durumları ve tahsilat özeti")
+        sayfa_aciklama.setObjectName("v3PageSubtitle")
+        sayfa_baslik.addWidget(sayfa_adi)
+        sayfa_baslik.addSpacing(10)
+        sayfa_baslik.addWidget(sayfa_aciklama)
+        sayfa_baslik.addStretch(1)
+        ana_duzen.addLayout(sayfa_baslik)
 
         # --- özet kartları
         kr = QtWidgets.QHBoxLayout()
