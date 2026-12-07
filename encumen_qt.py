@@ -1260,9 +1260,12 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(self.menu, "Satırı sil", self.sil)
 
         self.detay = QtWidgets.QTextEdit()
-        self.detay.setObjectName("detay")
+        self.detay.setObjectName("v3KayitDetayPanel")
         self.detay.setReadOnly(True)
-        self.detay.setMinimumWidth(260)
+        self.detay.setMinimumWidth(300)
+        self.detay.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.detay.document().setDocumentMargin(14)
+        self.detay.setPlaceholderText("Bir kayıt seçtiğinizde ayrıntıları burada görüntülenir.")
         self.bolme = QtWidgets.QSplitter(Qt.Orientation.Horizontal)
         self.bolme.addWidget(self.tablo)
         self.bolme.addWidget(self.detay)
@@ -1496,31 +1499,93 @@ class AnaPencere(QtWidgets.QMainWindow):
         if not getattr(self, "detay_acik", False):
             return
         t = tema()
-        e = f"color:{t['SOLUK']};font-weight:bold;font-size:9pt"
-        dd = "font-size:11pt;margin-bottom:10px"
         sec = self.secili_satirlar()
-        h = []
+        renk = lambda k: t.get(k, t["METIN"])
+        stil = (
+            f"body{{font-family:'Segoe UI',Arial,sans-serif;color:{renk('METIN')};"
+            f"background:{renk('KART')};font-size:9pt;}}"
+            f".ust{{font-size:15pt;font-weight:700;color:{renk('METIN')};padding-bottom:3px;}}"
+            f".alt{{color:{renk('SOLUK')};font-size:9pt;padding-bottom:10px;}}"
+            f".bolum{{color:{renk('VURGU')};font-size:9pt;font-weight:700;padding:12px 2px 5px 2px;}}"
+            f".alan{{background:{renk('BASLIK')};border:1px solid {renk('KENAR')};"
+            f"border-radius:7px;padding:8px;}}"
+            f".etiket{{color:{renk('SOLUK')};font-size:8pt;font-weight:600;}}"
+            f".deger{{color:{renk('METIN')};font-size:10pt;font-weight:600;padding-top:3px;}}"
+            f".durum{{background:{renk('SEC')};color:{renk('VURGU')};padding:5px 9px;"
+            f"border-radius:8px;font-weight:700;}}"
+            f".bos{{color:{renk('SOLUK')};font-size:10pt;padding:18px 8px;}}"
+        )
+        h = [f"<html><head><style>{stil}</style></head><body>"]
         if not sec:
-            h.append(f"<span style='color:{t['SOLUK']}'>Ayrıntısını görmek için tablodan bir satır seçin.</span>")
+            h.append("<div class='ust'>Kayıt ayrıntıları</div>"
+                     "<div class='bos'>Ayrıntılarını görüntülemek için tablodan bir kayıt seçin.</div>")
         elif len(sec) > 1:
-            h.append(f"<span style='color:{t['SOLUK']}'>{len(sec)} kayıt seçili.<br><br>"
-                     "Birlikte değiştirmek için «Toplu Güncelle»yi kullanabilirsiniz.</span>")
+            h.append(f"<div class='ust'>{len(sec)} kayıt seçili</div>"
+                     "<div class='alt'>Seçili kayıtlar üzerinde toplu işlem yapmak için "
+                     "‘Toplu Güncelle’ komutunu kullanabilirsiniz.</div>")
+            h.append(f"<div class='alan'><span class='etiket'>SEÇİM</span>"
+                     f"<div class='deger'>{len(sec)} satır seçildi</div></div>")
         else:
             iid, d = sec[0]
 
-            def alan(ad, v):
-                h.append(f"<div style='{e}'>{ek.hesc(ad)}</div><div style='{dd}'>{ek.hesc(str(v or '–'))}</div>")
-            for k in ek.SHOWN:
-                alan(ek.LAB[k], d[k])
-            for k, ad in (("karar_ok", "Karar dosyası"), ("makbuz_ok", "Makbuz dosyası"), ("bekleme", "Bekleme (gün)")):
-                alan(ad, d[k])
+            def deger(k):
+                v = d.get(k) if hasattr(d, "get") else d[k]
+                return str(v).strip() if v not in (None, "") else "–"
+
+            def alan(k, baslik=None, v=None):
+                ad = baslik or ek.LAB.get(k, k.replace("_", " ").title())
+                val = deger(k) if v is None else (str(v).strip() or "–")
+                return (f"<td width='50%' valign='top'><div class='alan'>"
+                        f"<div class='etiket'>{ek.hesc(ad)}</div>"
+                        f"<div class='deger'>{ek.hesc(val)}</div></div></td>")
+
+            def bolum(baslik, anahtarlar):
+                h.append(f"<div class='bolum'>{ek.hesc(baslik)}</div><table width='100%' cellspacing='5'>")
+                for i in range(0, len(anahtarlar), 2):
+                    h.append("<tr>")
+                    h.append(alan(anahtarlar[i]))
+                    h.append(alan(anahtarlar[i + 1]) if i + 1 < len(anahtarlar) else "<td width='50%'></td>")
+                    h.append("</tr>")
+                h.append("</table>")
+
+            h.append("<div class='ust'>Kayıt ayrıntıları</div>")
+            mahalle = deger("mahalle")
+            parsel = deger("ada_parsel")
+            h.append(f"<div class='alt'>{ek.hesc(mahalle)} · Ada/Parsel: {ek.hesc(parsel)}</div>")
+            durum = deger("onay")
+            if durum != "–":
+                h.append(f"<p><span class='durum'>{ek.hesc(durum)}</span></p>")
+
+            bolum("İŞLEM BİLGİLERİ", ["mahalle", "ada_parsel", "islem", "muellif",
+                                     "encumen_tarihi", "karar_no", "karar_tarihi"])
+            bolum("ÜCRET VE ÖDEME", ["alinan_ucret", "makbuz_tarihi", "makbuz_no"])
+            bolum("SÜREÇ VE BELGELER", ["onay", "bekleme", "karar_ok", "makbuz_ok"])
+
+            aciklama = deger("aciklama")
+            h.append("<div class='bolum'>AÇIKLAMALAR</div>"
+                     f"<div class='alan'><div class='deger' style='font-weight:400'>{ek.hesc(aciklama)}</div></div>")
+
             pk = self.pk.get(iid)
             if pk:
-                for ad, v in (("Parsel durumu (TKGM)", d["parsel_durum"]), ("Sorgulanan parsel", pk["parsel_no"]),
-                              ("Alan / nitelik", f"{pk['alan'] or '–'} m² · {pk['nitelik'] or '–'}"),
-                              ("Yeni (aktif) parseller", d["parsel_yeni"]), ("TKGM açıklaması", pk["aciklama"]),
-                              ("Son parsel kontrolü", (pk["son_kontrol"] or "").replace("T", " ")[:16])):
-                    alan(ad, v)
+                h.append("<div class='bolum'>TKGM PARSEL BİLGİLERİ</div><table width='100%' cellspacing='5'><tr>")
+                tk = [
+                    ("Parsel durumu", d["parsel_durum"]),
+                    ("Sorgulanan parsel", pk["parsel_no"]),
+                    ("Alan / nitelik", f"{pk['alan'] or '–'} m² · {pk['nitelik'] or '–'}"),
+                    ("Yeni aktif parseller", d["parsel_yeni"]),
+                    ("TKGM açıklaması", pk["aciklama"]),
+                    ("Son kontrol", (pk["son_kontrol"] or "").replace("T", " ")[:16]),
+                ]
+                for i, (ad, val) in enumerate(tk):
+                    h.append("<td width='50%' valign='top'><div class='alan'>"
+                             f"<div class='etiket'>{ek.hesc(ad)}</div>"
+                             f"<div class='deger'>{ek.hesc(str(val or '–'))}</div></div></td>")
+                    if i % 2 == 1 and i < len(tk) - 1:
+                        h.append("</tr><tr>")
+                if len(tk) % 2:
+                    h.append("<td width='50%'></td>")
+                h.append("</tr></table>")
+        h.append("</body></html>")
         self.detay.setHtml("".join(h))
 
     def ayar_kaydet(self):
