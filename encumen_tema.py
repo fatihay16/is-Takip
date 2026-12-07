@@ -714,20 +714,20 @@ QLineEdit, QComboBox, QSpinBox, QDateEdit {{
 }}
 QCheckBox {{ padding:3px 4px; spacing:8px; }}
 QTableWidget, QTableView {{
-    border-radius:12px; alternate-background-color:{{t['BASLIK']}};
+    border-radius:12px; alternate-background-color:{t['BASLIK']};
 }}
 QTableWidget::item, QTableView::item {{
-    padding:6px 8px; border-bottom:1px solid {{t['KENAR']}};
+    padding:6px 8px; border-bottom:1px solid {t['KENAR']};
 }}
 QTableWidget QHeaderView::section, QTableView QHeaderView::section {{
-    background:{{t['BASLIK']}}; color:{{t['METIN']}};
+    background:{t['BASLIK']}; color:{t['METIN']};
     padding:10px 9px; min-height:32px;
-    border:none; border-bottom:2px solid {{t['KENAR']}};
+    border:none; border-bottom:2px solid {t['KENAR']};
     font-weight:700;
 }}
 QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
 QWidget#v3KayitTarihFiltreleri {{
-    background:{{t['KART']}}; border:1px solid {{t['KENAR']}};
+    background:{t['KART']}; border:1px solid {t['KENAR']};
     border-radius:11px; padding:5px;
 }}
 QLabel#v3PageTitle {{ font-size:17pt; padding:3px 0px; }}
@@ -736,21 +736,29 @@ QLabel#kartSayi {{ font-size:24pt; }}
 QLabel#kartBaslik {{ font-size:9.5pt; font-weight:600; }}
 QFrame#kart {{ border-radius:14px; }}
 QFrame#v3GrafikKutu {{
-    background:{{t['KART']}}; border:1px solid {{t['KENAR']}};
+    background:{t['KART']}; border:1px solid {t['KENAR']};
     border-radius:13px;
 }}
 QTableWidget#v3FenTablo, QTableWidget#v3ZincirHareketTablosu,
 QTableWidget#v3SilinenTablo, QTableWidget#v3PasifTablo {{
-    background:{{t['KART']}}; alternate-background-color:{{t['BASLIK']}};
-    border:1px solid {{t['KENAR']}}; border-radius:12px;
+    background:{t['KART']}; alternate-background-color:{t['BASLIK']};
+    border:1px solid {t['KENAR']}; border-radius:12px;
 }}
 QLabel#v3FenEtiket, QLabel#v3FenBilgi {{
-    color:{{t['METIN']}}; font-weight:600;
+    color:{t['METIN']}; font-weight:600;
 }}
 QLineEdit#v3FenMahalle, QLineEdit#v3FenAda, QLineEdit#v3FenParsel {{
     min-height:29px; padding:6px 10px;
 }}
 
+QLabel#v3KayitSecimRozeti {{
+    background:{t['BASLIK']}; color:{t['SOLUK']};
+    border:1px solid {t['KENAR']}; border-radius:9px;
+    padding:7px 12px; font-size:8.5pt; font-weight:750;
+}}
+QLabel#v3KayitSecimRozeti[secimVar="true"] {{
+    background:{t['VURGU']}; color:#FFFFFF; border-color:{t['VURGU']};
+}}
 /* ---- V3 premium ortak arayüz standardı: tüm modüller ve diyaloglar */
 QMainWindow, QDialog {{
     background:{t['BG']}; color:{t['METIN']};
