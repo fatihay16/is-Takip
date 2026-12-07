@@ -19,6 +19,11 @@ jobs:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
+      - name: Qt çalışma zamanı kitaplıklarını kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1
+
       - name: Python kur
         uses: actions/setup-python@v5
         with:
