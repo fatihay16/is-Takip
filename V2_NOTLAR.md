@@ -90,3 +90,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - "Tüm sütunları göster" komutu tüm sütunları geri getirir.
 - Bu işlem yalnızca görünümü etkiler; kayıtlar ve sorgu akışı değişmez.
 - Kod GitHub'a işlendi; Windows/PySide6 arayüz testi bu oturumda yapılamadı.
+
+
+## V2 dokuzuncu paket — Sütun görünürlüğü tercihini hatırlama
+
+- Parsel tablosunda sağ tıkla gizlenen sütunların listesi mevcut ayar tablosuna JSON olarak kaydedilir.
+- Program yeniden açıldığında gizli sütunlar geri yüklenir.
+- "Tüm sütunları göster" tercihi sıfırlar ve sonraki açılışta tüm sütunlar görünür.
+- Mevcut veritabanı şeması değiştirilmedi; yalnızca var olan ayar tablosu kullanıldı.
+- Kod GitHub'a işlendi; Windows/PySide6 çalıştırma testi bu oturumda yapılamadı.
