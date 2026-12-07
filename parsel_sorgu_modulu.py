@@ -1853,12 +1853,16 @@ class KayitliParsellerHaritasi(QDialog):
         pencere = QDialog(self)
         pencere.setWindowTitle("Koordinatı Olmayan Parsel Kayıtları")
         pencere.resize(850, 520)
+        pencere.setObjectName("v3GeometrisizDialog")
         yerlesim = QVBoxLayout(pencere)
+        yerlesim.setContentsMargins(18, 16, 18, 16)
+        yerlesim.setSpacing(12)
         aciklama = QLabel(
             f"{len(kayitlar)} kayıt için çizilebilir parsel geometrisi bulunamadı. "
             "Bu kayıtlar veritabanında korunur; liste yeni TKGM sorgusu başlatmaz."
         )
         aciklama.setWordWrap(True)
+        aciklama.setObjectName("v3DialogAciklama")
         yerlesim.addWidget(aciklama)
         tablo = QTableWidget(len(kayitlar), 6)
         tablo.setHorizontalHeaderLabels(["İlçe", "Mahalle", "Ada", "Parsel", "Durum", "Nitelik"])
@@ -1876,9 +1880,11 @@ class KayitliParsellerHaritasi(QDialog):
         tablo.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         tablo.horizontalHeader().setStretchLastSection(True)
         yerlesim.addWidget(tablo, 1)
+        tablo.setMinimumHeight(300)
         kapat = QPushButton("Kapat")
+        kapat.setMinimumHeight(34)
         kapat.clicked.connect(pencere.accept)
-        yerlesim.addWidget(kapat)
+        yerlesim.addWidget(kapat, 0, Qt.AlignmentFlag.AlignRight)
         pencere.exec()
 
     def coklu_secim_kayitlari(self):
@@ -2839,13 +2845,16 @@ class Detay(QDialog):
         pencere_baslik = f"{mahalle_adi} Mahallesi - {parsel_baslik} hareket listesi" if mahalle_adi else f"{parsel_baslik} hareket listesi"
         self.setWindowTitle(pencere_baslik)
         self.resize(900, 560)
+        self.setObjectName("v3ParselHareketDetay")
         ana = QVBoxLayout(self)
-        ana.setContentsMargins(0, 0, 0, 0)
-        ana.setSpacing(0)
+        ana.setContentsMargins(12, 12, 12, 12)
+        ana.setSpacing(10)
         baslik = QLabel(pencere_baslik)
+        baslik.setObjectName("v3DetayBaslik")
         baslik.setStyleSheet(f"background:{self.pal['ust_bant']};color:white;font:15pt 'Segoe UI';padding:12px 16px;")
         ana.addWidget(baslik)
         self.nb = QTabWidget()
+        self.nb.setObjectName("v3DetaySekmeler")
         ana.addWidget(self.nb, 1)
         self.ozet_tab, self.tablo_tab, self.grafik_tab, self.ham_tab = (QWidget() for _ in range(4))
         self.harita_tab = QWidget()
@@ -3501,6 +3510,7 @@ class HareketAyar(QDialog):
         self.app = app
         self.setWindowTitle("Hareket servisini ayarla")
         self.resize(760, 470)
+        self.setObjectName("v3HareketAyarDialog")
         yardim = ("Pasif parselin hareket listesini (yeni parselleri) getiren servis adresi bir kez tanımlanır.\n\n"
                   "1) Tarayıcıda parselsorgu.tkgm.gov.tr açın, F12 tuşuna basın, 'Ağ / Network' sekmesinde 'Fetch/XHR' seçin.\n"
                   "2) Pasif bir parseli sorgulayıp 'Parsel hareketlerini göster' bağlantısına tıklayın.\n"
@@ -3511,14 +3521,17 @@ class HareketAyar(QDialog):
         ly.setContentsMargins(16, 14, 16, 14)
         y = QLabel(yardim)
         y.setWordWrap(True)
+        y.setObjectName("v3DialogAciklama")
         ly.addWidget(y)
         self.var = QLineEdit(ayar_oku("hareket_url"))
+        self.var.setMinimumHeight(36)
         ly.addWidget(self.var)
         satir = QHBoxLayout()
         satir.addStretch(1)
         for ad, fn in (("Örnek adresi şablona çevir", self.cevir), ("Kaydet", self.kaydet),
                        ("Temizle (servisi kapat)", lambda: self.var.setText(""))):
             b = QPushButton(ad)
+            b.setMinimumHeight(34)
             b.clicked.connect(fn)
             satir.addWidget(b)
         satir.addStretch(1)
@@ -3548,14 +3561,18 @@ class MahalleEslestir(QDialog):
     def __init__(self, master, adlar, tkgm_adlar):
         super().__init__(master if isinstance(master, QWidget) else None)
         self.setWindowTitle("Mahalle eşleştir")
+        self.setObjectName("v3MahalleEslesmeDialog")
         self.setModal(True)
+        self.resize(720, max(300, min(720, 110 + len(adlar) * 42)))
         self.sonuc, self.vars = {}, {}
         ly = QVBoxLayout(self)
-        ly.setContentsMargins(14, 12, 14, 12)
+        ly.setContentsMargins(18, 16, 18, 16)
+        ly.setSpacing(12)
         a = QLabel("İş Takip'teki şu mahalle adları TKGM listesinde birebir bulunamadı. Doğru TKGM mahallesini seçin; seçim "
                    "hatırlanır, İş Takip'teki mahalle adı DEĞİŞMEZ. Emin olmadıklarınızı '(atla)' bırakın.")
         a.setWordWrap(True)
         a.setMinimumWidth(600)
+        a.setObjectName("v3DialogAciklama")
         ly.addWidget(a)
         izgara = QGridLayout()
         for i, ad in enumerate(adlar):
@@ -3563,12 +3580,14 @@ class MahalleEslestir(QDialog):
             c = QComboBox()
             c.addItems(["(atla)"] + list(tkgm_adlar))
             c.setMinimumWidth(300)
+            c.setMinimumHeight(32)
             izgara.addWidget(c, i, 1)
             self.vars[ad] = c
         ly.addLayout(izgara)
-        b = QPushButton("Tamam")
+        b = QPushButton("Eşleştirmeleri Uygula")
+        b.setMinimumHeight(36)
         b.clicked.connect(self._tamam)
-        ly.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
+        ly.addWidget(b, 0, Qt.AlignmentFlag.AlignRight)
 
     def _tamam(self):
         self.sonuc = {ad: c.currentText() for ad, c in self.vars.items() if c.currentText() != "(atla)"}
