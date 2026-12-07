@@ -1596,6 +1596,24 @@ class Detay(QDialog):
             if not kayitlar:
                 continue
             kutu = QGroupBox(f"{durum} parseller ({len(kayitlar)})")
+            durum_renkleri = {
+                "Aktif": ("#dff0d8", "#245b32"),
+                "Pasif": ("#ffe2c6", "#78421d"),
+                "Belirsiz": ("#fff2b8", "#65551a"),
+            }
+            acik_renk, koyu_renk = durum_renkleri[durum]
+            if QColor(self.pal["cv_bg"]).lightness() < 115:
+                acik_renk, koyu_renk = {
+                    "Aktif": ("#244b35", "#d9f5e2"),
+                    "Pasif": ("#65401f", "#ffe5c9"),
+                    "Belirsiz": ("#554b1d", "#fff2bd"),
+                }[durum]
+            kutu.setStyleSheet(
+                "QGroupBox { border:1px solid " + acik_renk +
+                "; border-radius:7px; margin-top:13px; padding-top:9px; }"
+                "QGroupBox::title { subcontrol-origin:margin; left:10px; padding:2px 8px;"
+                " color:" + koyu_renk + "; font-weight:700; }"
+            )
             kutu_ly = QVBoxLayout(kutu)
             satirlar = [
                 ((p.get("ada"), p.get("parsel"), p.get("alan"), p.get("nitelik"),
