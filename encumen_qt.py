@@ -945,7 +945,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         sol.setSpacing(5)
         marka = QtWidgets.QLabel("◈  MUSTAFAKEMALPAŞA")
         marka.setObjectName("v3Brand")
-        marka_alt = QtWidgets.QLabel("BELEDİYESİ  •  İmar ve Fen İşleri")
+        marka_alt = QtWidgets.QLabel("BELEDİYESİ  •  İmar ve Şehircilik Müdürlüğü")
         marka_alt.setObjectName("v3BrandSub")
         sol.addWidget(marka)
         sol.addWidget(marka_alt)
