@@ -81,3 +81,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Ada, parsel ve alan sütunlarında değerler sayısal biçimde sıralanır; diğer sütunlarda metin sıralaması kullanılır.
 - Sıralama yalnızca ekrandaki model sırasını değiştirir; veritabanındaki kayıtların sırası veya içeriği değişmez.
 - Kod GitHub'a işlendi; masaüstü/PySide6 testini bu oturumda çalıştıramadım.
+
+
+## V2 sekizinci paket — Parsel tablosu sütun görünürlüğü
+
+- Tablo sütun başlıklarına sağ tıklayınca sütun görünürlüğü menüsü açılır.
+- Kullanıcı istemediği sütunları gizleyebilir, ihtiyaç duyduklarını yeniden gösterebilir.
+- "Tüm sütunları göster" komutu tüm sütunları geri getirir.
+- Bu işlem yalnızca görünümü etkiler; kayıtlar ve sorgu akışı değişmez.
+- Kod GitHub'a işlendi; Windows/PySide6 arayüz testi bu oturumda yapılamadı.
