@@ -1549,36 +1549,63 @@ class Detay(QDialog):
                        "* iş kaydında yazılı, sorgulanmadı; tevhitle birleşmiş sayıldı")
 
     def _devam(self):
-        """Zincirdeki alt parselleri (pasif ara + aktif son) kendi TKGM alan/nitelik ve işlem bilgileriyle gösterir."""
+        """Alt parselleri durumlarına göre ayrı bölümlerde gösterir."""
         try:
             devam = json.loads(self.row.get("devam_parseller") or "[]")
         except (TypeError, ValueError):
             devam = []
-        def baglanti_metni(p):
-            tur = str(p.get("islem_turu") or "").strip()
-            if tur:
-                return f"{tur} sonrası zincir kaydı"
-            sebep = str(p.get("pasif_mesaj") or "").strip()
-            if sebep:
-                _, bulunan_tur = islem_ayikla_genis(sebep)
-                if bulunan_tur:
-                    return f"{bulunan_tur} sonrası zincir kaydı"
-            return "TKGM alt parsel kaydı"
-
-        satirlar = [((p.get("ada"), p.get("parsel"), p.get("durum"), p.get("alan"), p.get("nitelik"),
-                      baglanti_metni(p), p.get("islem_tarihi") or "-",
-                      p.get("islem_turu") or "-"), p.get("durum") == "Pasif") for p in devam]
         ly = QVBoxLayout(self.devam_tab)
-        aciklama = QLabel("Aşağıdaki kayıtlar TKGM'nin parsel hareket zincirinde bildirdiği alt parsellerdir. "
-                          "Servis doğrudan üst-alt parsel eşleşmesini vermiyorsa kesin ebeveyn bağlantısı iddia edilmez.")
+        ly.setContentsMargins(10, 8, 10, 8)
+        aciklama = QLabel("Kayıtlar TKGM'nin bildirdiği alt parsellerdir. Servis doğrudan üst-alt parsel eşleşmesini vermiyorsa kesin ebeveyn bağlantısı iddia edilmez.")
         aciklama.setWordWrap(True)
-        aciklama.setStyleSheet(f"color:{self.pal['cv_yazi']};padding:8px 10px;")
+        aciklama.setStyleSheet(f"color:{self.pal['cv_yazi']};padding:6px 4px;")
         ly.addWidget(aciklama)
-        ly.addWidget(_tablo_yap(["Ada", "Parsel", "Durum", "Alan (m²)", "Nitelik", "Bağlantı Bilgisi",
-                                "İşlem Tarihi", "İşlem Türü"],
-                                [65, 75, 75, 95, 160, 170, 95, 120], satirlar, self.pal["pasif_satir_fg"]))
         if not devam:
             ly.addWidget(QLabel("Parsel hareket zinciri bilgisi bulunamadı."), 0, Qt.AlignmentFlag.AlignHCenter)
+            return
+
+        gruplar = {"Aktif": [], "Pasif": [], "Belirsiz": []}
+        for p in devam:
+            durum = str(p.get("durum") or "Belirsiz")
+            if durum not in gruplar:
+                durum = "Belirsiz"
+            gruplar[durum].append(p)
+
+        ozet = QLabel(
+            f"Aktif: {len(gruplar['Aktif'])}    |    "
+            f"Pasif: {len(gruplar['Pasif'])}    |    "
+            f"Durumu belirsiz: {len(gruplar['Belirsiz'])}    |    "
+            f"Toplam: {len(devam)}"
+        )
+        ozet.setWordWrap(True)
+        ozet.setStyleSheet("font-weight:600;padding:7px 5px;")
+        ly.addWidget(ozet)
+
+        def baglanti_metni(p):
+            tur = str(p.get("islem_turu") or "").strip()
+            if not tur:
+                sebep = str(p.get("pasif_mesaj") or "").strip()
+                if sebep:
+                    _, tur = islem_ayikla_genis(sebep)
+            return f"{tur} sonrası zincir kaydı" if tur else "TKGM alt parsel kaydı"
+
+        basliklar = ["Ada", "Parsel", "Alan (m²)", "Nitelik", "Bağlantı Bilgisi", "İşlem Tarihi", "İşlem Türü"]
+        genislikler = [65, 75, 95, 160, 170, 95, 120]
+        for durum in ("Aktif", "Pasif", "Belirsiz"):
+            kayitlar = gruplar[durum]
+            if not kayitlar:
+                continue
+            kutu = QGroupBox(f"{durum} parseller ({len(kayitlar)})")
+            kutu_ly = QVBoxLayout(kutu)
+            satirlar = [
+                ((p.get("ada"), p.get("parsel"), p.get("alan"), p.get("nitelik"),
+                  baglanti_metni(p), p.get("islem_tarihi") or "-",
+                  p.get("islem_turu") or "-"), durum == "Pasif")
+                for p in kayitlar
+            ]
+            kutu_ly.addWidget(_tablo_yap(basliklar, genislikler, satirlar, self.pal["pasif_satir_fg"]))
+            ly.addWidget(kutu)
+        ly.addStretch(1)
 
     def _ham(self):
         parca = []
