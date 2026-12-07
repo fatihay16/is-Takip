@@ -1690,6 +1690,7 @@ class KayitliParsellerHaritasi(QDialog):
         self._ciz()
 
     def _ciz(self, *_):
+        self._osm_nesil += 1  # Önceki katmanın geç gelen karo yanıtlarını geçersiz kıl.
         self.secili_kayit, self.secili_sekil = None, None
         self.sekil_kayitlari = []
         self.sahne.clear()
@@ -1814,7 +1815,13 @@ class KayitliParsellerHaritasi(QDialog):
         self.osm_bilgi.setZValue(30)
         self._osm_thread = OSMKaroYukleyici(karolar, self.osm_onbellek, self._osm_nesil, self)
         self._osm_thread.tamamlandi.connect(self._osm_karo_sonuc)
+        self._osm_thread.finished.connect(self._osm_indirme_bitti)
         self._osm_thread.start()
+
+    def _osm_indirme_bitti(self):
+        # İndirme sürerken katman değiştiyse güncel görünümün karolarını yükle.
+        if self.osm_altlik.isChecked() and self._harita_projeksiyonu:
+            QTimer.singleShot(150, self._osm_altlik_yukle)
 
     def _osm_karo_sonuc(self, sonuc, nesil):
         if nesil != self._osm_nesil or not self.osm_altlik.isChecked(): return
