@@ -78,9 +78,9 @@ class GenelBakisSekmesi(QtWidgets.QWidget):
         hizli.addWidget(QtWidgets.QLabel("Hızlı erişim:"))
         for ad, ikon, fn in (
             ("Tüm kayıtlar", "📋", lambda: self.app.nb.setCurrentIndex(0)),
-            ("Geciken işler", "⏰", lambda: self.app.kart_tikla("gecik")),
-            ("Parsel onayı bekleyen", "🧭", lambda: self.app.kart_tikla("parsel")),
-            ("Bu ay encümen", "📅", lambda: self.app.kart_tikla("encumen")),
+            ("Geciken işler", "⏰", lambda: self._filtreye_git("gecik")),
+            ("Parsel onayı bekleyen", "🧭", lambda: self._filtreye_git("parsel")),
+            ("Bu ay encümen", "📅", lambda: self._filtreye_git("encumen")),
             ("Fen Klasörü", "📁", lambda: self.app.nb.setCurrentIndex(2)),
             ("Grafikler", "📊", lambda: self.app.nb.setCurrentIndex(1)),
         ):
@@ -184,17 +184,24 @@ class GenelBakisSekmesi(QtWidgets.QWidget):
             self.fen_bilgi.setText("Fen klasörü özeti şu anda alınamadı.")
         self.son_tablo.resizeRowsToContents()
 
+    def _filtreye_git(self, anahtar):
+        self.app.nb.setCurrentIndex(0)
+        self.app.kart_tikla(anahtar)
+
     def kaydi_ac(self, index):
         if not index.isValid():
             return
         iid = self._satir_idleri[index.row()] if index.row() < len(self._satir_idleri) else None
         if iid is None:
             return
+        self.app.nb.setCurrentIndex(0)
         satir = self.app.model.satir_bul(iid)
+        if satir < 0:
+            # Genel Bakış'tan açılan kayıt mevcut filtre nedeniyle gizliyse filtreleri temizleyip kaydı bul.
+            self.app.fil_temizle()
+            satir = self.app.model.satir_bul(iid)
         if satir >= 0:
-            self.app.nb.setCurrentIndex(0)
             self.app.tablo.selectRow(satir)
             self.app.tablo.scrollTo(self.app.model.index(satir, 0))
         else:
-            self.app.nb.setCurrentIndex(0)
-            self.app.bildir("Kayıt mevcut görünüm filtresinde değil; tüm kayıtları görmek için filtreleri temizleyin.")
+            self.app.bildir("Bu kayıt artık listede bulunmuyor.")
