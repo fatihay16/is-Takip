@@ -933,18 +933,18 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.v3_sidebar.setFixedWidth(238)
         self.v3_sidebar_collapsed = False
         self.v3_sidebar.setStyleSheet("""
-            QFrame#v3Sidebar { background:#10284B; border:0; }
-            QLabel#v3Brand { color:#FFFFFF; font-size:16px; font-weight:700; padding:2px 4px; }
-            QLabel#v3BrandSub { color:#B8C9E6; font-size:10px; padding:0 4px 14px 4px; }
-            QLabel#v3Section { color:#8FA8CF; font-size:9px; font-weight:700; padding:18px 12px 6px 12px; }
-            QPushButton#v3Nav { color:#E7EFFD; background:transparent; border:0; border-radius:9px;
-                text-align:left; padding:12px 14px; font-size:12px; font-weight:600; }
-            QPushButton#v3Nav:hover { background:#1C3C68; }
-            QPushButton#v3Nav:checked { color:#FFFFFF; background:#1677F8; }
-            QLabel#v3Footer { color:#AFC3E2; font-size:10px; padding:12px; }
-            QPushButton#v3Backup { color:#FFFFFF; background:#1C3C68; border:1px solid #365782; border-radius:9px;
-                text-align:left; padding:10px 14px; font-size:11px; font-weight:700; }
-            QPushButton#v3Backup:hover { background:#285486; border-color:#6C91C2; }
+            QFrame#v3Sidebar { background:#0D2342; border:0; }
+            QLabel#v3Brand { color:#FFFFFF; font-size:15px; font-weight:800; padding:5px 4px 2px; letter-spacing:0.4px; }
+            QLabel#v3BrandSub { color:#B9CBE7; font-size:10px; padding:0 4px 16px 4px; }
+            QLabel#v3Section { color:#829FC9; font-size:9px; font-weight:800; padding:17px 12px 6px 12px; }
+            QPushButton#v3Nav { color:#DCE8FA; background:transparent; border:1px solid transparent;
+                border-radius:9px; text-align:left; padding:12px 14px; font-size:11px; font-weight:650; }
+            QPushButton#v3Nav:hover { background:#18385F; border-color:#284B78; }
+            QPushButton#v3Nav:checked { color:#FFFFFF; background:#1769D2; border-color:#4389E5; }
+            QLabel#v3Footer { color:#91A9CB; font-size:10px; padding:12px; }
+            QPushButton#v3Backup { color:#FFFFFF; background:#18385F; border:1px solid #365782;
+                border-radius:9px; text-align:left; padding:10px 14px; font-size:11px; font-weight:700; }
+            QPushButton#v3Backup:hover { background:#245080; border-color:#6C91C2; }
         """)
         sol = QtWidgets.QVBoxLayout(self.v3_sidebar)
         sol.setContentsMargins(12, 14, 12, 14)
