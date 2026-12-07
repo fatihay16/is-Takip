@@ -17,7 +17,7 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGui
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem)
+                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem, QGraphicsSimpleTextItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1300,6 +1300,22 @@ class KayitliParselSekli(QGraphicsPolygonItem):
         self.setPen(QPen(QColor(renk[1]), 0))
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setToolTip(f"{kayit.get('mahalle','')} • {kayit.get('ada','')}/{kayit.get('parsel','')}\nÇift tık: parsele yaklaş")
+        # Parsel numarası poligonun içinde, geometrinin ölçeğiyle birlikte büyüyüp küçülür.
+        ada = str(kayit.get("ada") or "").strip()
+        parsel = str(kayit.get("parsel") or "").strip()
+        etiket = f"{ada}/{parsel}" if ada not in ("", "0") else parsel
+        if etiket:
+            self.yazi = QGraphicsSimpleTextItem(etiket, self)
+            self.yazi.setBrush(QBrush(QColor("#17212B")))
+            font = QFont("Segoe UI", 8)
+            font.setBold(True)
+            self.yazi.setFont(font)
+            yazi_rect = self.yazi.boundingRect()
+            alan = self.boundingRect()
+            self.yazi.setPos(alan.center().x() - yazi_rect.width() / 2,
+                             alan.center().y() - yazi_rect.height() / 2)
+            self.yazi.setZValue(2)
+            self.yazi.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
     def mousePressEvent(self, event):
         self.callback(self.kayit, self)
