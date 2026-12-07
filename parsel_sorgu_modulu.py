@@ -1353,20 +1353,25 @@ class ZoomableParselView(QGraphicsView):
 
 class OSMKaroYukleyici(QThread):
     tamamlandi = Signal(object, int)
-    def __init__(self, karolar, onbellek, nesil, parent=None):
+    def __init__(self, karolar, onbellek, nesil, saglayici="osm", parent=None):
         super().__init__(parent)
         self.karolar, self.onbellek, self.nesil = list(karolar), dict(onbellek or {}), nesil
+        self.saglayici = saglayici
     def run(self):
         sonuc = {}
         oturum = requests.Session()
         oturum.headers.update({"User-Agent": "IsTakipParselHaritasi/1.0 (OpenStreetMap tile viewer)"})
         for z, x, y in self.karolar:
-            anahtar = (z, x, y)
+            anahtar = (self.saglayici, z, x, y)
             if anahtar in self.onbellek:
                 sonuc[anahtar] = self.onbellek[anahtar]
                 continue
             try:
-                cevap = oturum.get("https://tile.openstreetmap.org/{}/{}/{}.png".format(z, x, y), timeout=8)
+                if self.saglayici == "uydu":
+                    url = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{}/{}/{}".format(z, y, x)
+                else:
+                    url = "https://tile.openstreetmap.org/{}/{}/{}.png".format(z, x, y)
+                cevap = oturum.get(url, timeout=8)
                 cevap.raise_for_status()
                 if cevap.headers.get("Content-Type", "").lower().startswith("image/"):
                     sonuc[anahtar] = cevap.content
@@ -1436,10 +1441,15 @@ class KayitliParsellerHaritasi(QDialog):
         self.katman_pasif = QCheckBox("Pasif parseller")
         self.katman_hareket = QCheckBox("Hareket zinciri parselleri")
         self.katman_diger = QCheckBox("Diğer / belirsiz")
-        self.osm_altlik = QCheckBox("Yol haritası altlığını göster")
-        self.osm_altlik.setToolTip("OpenStreetMap yol ve yerleşim altlığını internet üzerinden yükler.")
+        self.osm_altlik = QCheckBox("Harita altlığını göster")
+        self.osm_altlik.setToolTip("Yol haritası veya uydu görüntüsünü internet üzerinden yükler.")
         self.osm_altlik.toggled.connect(self._ciz)
+        self.altlik_turu = QComboBox()
+        self.altlik_turu.addItem("Yol haritası (OpenStreetMap)", "osm")
+        self.altlik_turu.addItem("Uydu görüntüsü (Esri)", "uydu")
+        self.altlik_turu.currentIndexChanged.connect(lambda _=0: self._ciz() if self.osm_altlik.isChecked() else None)
         sol_ly.addWidget(self.osm_altlik)
+        sol_ly.addWidget(self.altlik_turu)
         for cb in (self.katman_aktif, self.katman_pasif, self.katman_hareket, self.katman_diger):
             cb.setChecked(True)
             cb.toggled.connect(self.filtrele)
@@ -1813,7 +1823,8 @@ class KayitliParsellerHaritasi(QDialog):
         self.osm_bilgi.setDefaultTextColor(QColor("#334B5E"))
         self.osm_bilgi.setPos(35, 90)
         self.osm_bilgi.setZValue(30)
-        self._osm_thread = OSMKaroYukleyici(karolar, self.osm_onbellek, self._osm_nesil, self)
+        saglayici = self.altlik_turu.currentData() or "osm"
+        self._osm_thread = OSMKaroYukleyici(karolar, self.osm_onbellek, self._osm_nesil, saglayici, self)
         self._osm_thread.tamamlandi.connect(self._osm_karo_sonuc)
         self._osm_thread.finished.connect(self._osm_indirme_bitti)
         self._osm_thread.start()
@@ -1829,7 +1840,8 @@ class KayitliParsellerHaritasi(QDialog):
         if hasattr(self, "osm_bilgi") and self.osm_bilgi.scene() is self.sahne:
             self.sahne.removeItem(self.osm_bilgi)
         if not self._harita_projeksiyonu: return
-        zoom = next((k[0] for k in sonuc), next((k[0] for k in self.osm_onbellek), None))
+        saglayici = self.altlik_turu.currentData() or "osm"
+        zoom = next((k[1] for k in sonuc), next((k[1] for k in self.osm_onbellek if k[0] == saglayici), None))
         if zoom is None:
             aviso = self.sahne.addText("Yol altlığı yüklenemedi. İnternet bağlantısını kontrol edin.")
             aviso.setDefaultTextColor(QColor("#A33A32")); aviso.setPos(35, 90); aviso.setZValue(30)
@@ -1839,8 +1851,8 @@ class KayitliParsellerHaritasi(QDialog):
         def lat(y):
             n = math.pi - 2.0 * math.pi * y / (2 ** zoom)
             return math.degrees(math.atan(math.sinh(n)))
-        for (z, x, y), veri in sonuc.items():
-            if z != zoom: continue
+        for (kaynak, z, x, y), veri in sonuc.items():
+            if kaynak != saglayici or z != zoom: continue
             img = QImage()
             if not img.loadFromData(veri): continue
             sol, sag = (lon(x)-minx)*xcarpan*olcek, (lon(x+1)-minx)*xcarpan*olcek
@@ -1848,9 +1860,10 @@ class KayitliParsellerHaritasi(QDialog):
             pix = QPixmap.fromImage(img).scaled(max(1, int(abs(sag-sol))), max(1, int(abs(alt-ust))), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
             item = self.sahne.addPixmap(pix); item.setPos(min(sol,sag), min(ust,alt)); item.setZValue(-100)
         for item in getattr(self, "sekil_kayitlari", []): item.setZValue(1)
-        kaynak = self.sahne.addText("© OpenStreetMap contributors")
-        kaynak.setFont(QFont("Segoe UI", 7)); kaynak.setDefaultTextColor(QColor("#334B5E"))
-        kaynak.setPos(900, 835); kaynak.setZValue(30)
+        atif_metni = "Imagery © Esri and its licensors" if saglayici == "uydu" else "© OpenStreetMap contributors"
+        atif = self.sahne.addText(atif_metni)
+        atif.setFont(QFont("Segoe UI", 7)); atif.setDefaultTextColor(QColor("#334B5E"))
+        atif.setPos(900, 835); atif.setZValue(30)
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35,-35,35,35))
 
     def _harita_isaretleri_ekle(self, olcek, orta_lat):
