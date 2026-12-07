@@ -861,6 +861,21 @@ QTableView#v3ParselTablo::item:selected {{
 QTableView#v3ParselTablo QHeaderView::section {{
     padding:11px 8px; font-weight:750;
 }}
+/* ---- V3 raporlama KPI kartlari */
+QFrame#v3RaporOzetKarti {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:12px;
+}}
+QFrame#v3RaporOzetKarti[vurgu="mavi"] {{ border-top:4px solid {t['SAYI_MAVI']}; }}
+QFrame#v3RaporOzetKarti[vurgu="mor"] {{ border-top:4px solid {t['SAYI_MOR']}; }}
+QFrame#v3RaporOzetKarti[vurgu="yesil"] {{ border-top:4px solid {t['SAYI_YESIL']}; }}
+QFrame#v3RaporOzetKarti[vurgu="turuncu"] {{ border-top:4px solid {t['SAYI_TURUNCU']}; }}
+QLabel#v3RaporOzetEtiket {{
+    color:{t['SOLUK']}; font-size:8pt; font-weight:700;
+}}
+QLabel#v3RaporOzetDeger {{
+    color:{t['METIN']}; font-size:18pt; font-weight:750;
+}}
 """
 
 
