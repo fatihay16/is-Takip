@@ -921,18 +921,73 @@ class AnaPencere(QtWidgets.QMainWindow):
     def _kur(self):
         merkez = QtWidgets.QWidget()
         self.setCentralWidget(merkez)
-        ana = QtWidgets.QVBoxLayout(merkez)
+        ana = QtWidgets.QHBoxLayout(merkez)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
+
+        # --- V3 sol gezinme paneli
+        self.v3_sidebar = QtWidgets.QFrame()
+        self.v3_sidebar.setObjectName("v3Sidebar")
+        self.v3_sidebar.setFixedWidth(238)
+        self.v3_sidebar.setStyleSheet("""
+            QFrame#v3Sidebar { background:#10284B; border:0; }
+            QLabel#v3Brand { color:#FFFFFF; font-size:16px; font-weight:700; padding:2px 4px; }
+            QLabel#v3BrandSub { color:#B8C9E6; font-size:10px; padding:0 4px 14px 4px; }
+            QLabel#v3Section { color:#8FA8CF; font-size:9px; font-weight:700; padding:18px 12px 6px 12px; }
+            QPushButton#v3Nav { color:#E7EFFD; background:transparent; border:0; border-radius:9px;
+                text-align:left; padding:12px 14px; font-size:12px; font-weight:600; }
+            QPushButton#v3Nav:hover { background:#1C3C68; }
+            QPushButton#v3Nav:checked { color:#FFFFFF; background:#1677F8; }
+            QLabel#v3Footer { color:#AFC3E2; font-size:10px; padding:12px; }
+        """)
+        sol = QtWidgets.QVBoxLayout(self.v3_sidebar)
+        sol.setContentsMargins(12, 22, 12, 14)
+        sol.setSpacing(5)
+        marka = QtWidgets.QLabel("◈  BELEDİYE")
+        marka.setObjectName("v3Brand")
+        marka_alt = QtWidgets.QLabel("İmar ve Fen İşleri Müdürlüğü")
+        marka_alt.setObjectName("v3BrandSub")
+        sol.addWidget(marka)
+        sol.addWidget(marka_alt)
+        bolum = QtWidgets.QLabel("ÇALIŞMA ALANLARI")
+        bolum.setObjectName("v3Section")
+        sol.addWidget(bolum)
+        self.v3_nav_buttons = []
+        def v3_nav(metin, hedef, ikon=""):
+            b = QtWidgets.QPushButton((ikon + "  " if ikon else "") + metin)
+            b.setObjectName("v3Nav")
+            b.setCheckable(True)
+            b.setMinimumHeight(43)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, h=hedef: self._v3_navigate(h))
+            sol.addWidget(b)
+            self.v3_nav_buttons.append((b, hedef))
+            return b
+        v3_nav("İmar Uygulamaları", 0, "▦")
+        v3_nav("Grafikler ve Raporlar", 1, "▥")
+        v3_nav("Fen Klasörü", 2, "▣")
+        v3_nav("Parsel Sorgu", "parsel", "⌕")
+        sol.addStretch(1)
+        alt_yazi = QtWidgets.QLabel("Şehrimiz için\\nDaha düzenli bir gelecek")
+        alt_yazi.setObjectName("v3Footer")
+        alt_yazi.setWordWrap(True)
+        sol.addWidget(alt_yazi)
+        ana.addWidget(self.v3_sidebar)
+
+        sag = QtWidgets.QWidget()
+        sag_ana = QtWidgets.QVBoxLayout(sag)
+        sag_ana.setContentsMargins(0, 0, 0, 0)
+        sag_ana.setSpacing(0)
+        ana.addWidget(sag, 1)
 
         # --- üst bant
         bant = QtWidgets.QFrame()
         bant.setObjectName("bant")
         bh = QtWidgets.QHBoxLayout(bant)
         bh.setContentsMargins(0, 0, 0, 0)
-        l1 = QtWidgets.QLabel("İmar Uygulamaları")
+        l1 = QtWidgets.QLabel("İmar ve Fen İşleri Takip Sistemi")
         l1.setObjectName("bantBaslik")
-        l2 = QtWidgets.QLabel("Encümen karar ve makbuz kayıtları")
+        l2 = QtWidgets.QLabel("Belediye çalışma ve kayıt yönetimi")
         l2.setObjectName("bantAlt")
         self.bildirim = QtWidgets.QLabel("")
         self.bildirim.setObjectName("bildirim")
@@ -945,19 +1000,21 @@ class AnaPencere(QtWidgets.QMainWindow):
         bh.addStretch(1)
         bh.addWidget(self.bildirim)
         bh.addWidget(self.tema_dugme)
-        ana.addWidget(bant)
+        sag_ana.addWidget(bant)
 
         # --- sekmeler
         self.nb = QtWidgets.QTabWidget()
         kap = QtWidgets.QWidget()
         kap.setContentsMargins(0, 0, 0, 0)
-        ana.addWidget(self.nb, 1)
+        sag_ana.addWidget(self.nb, 1)
+        self.nb.tabBar().hide()
         self.nb.addTab(kap, ikon_ata("building", boyut=17), "Kayıtlar")
         self.grafikler = sek.GrafiklerSekmesi(self)
         self.fen = sek.FenSekmesi(self)
         self.nb.addTab(self.grafikler, ikon_ata("chart", boyut=17), "Grafikler")
         self.nb.addTab(self.fen, ikon_ata("folder", boyut=17), "Fen Klasörü")
         self.nb.currentChanged.connect(self._sekme_degisti)
+        self.nb.currentChanged.connect(self._v3_nav_guncelle)
 
         ana_duzen = QtWidgets.QVBoxLayout(kap)
         ana_duzen.setContentsMargins(16, 14, 16, 8)
@@ -1158,6 +1215,21 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addLayout(lg)
 
         self.tablo_yazi_uygula()
+        self._v3_nav_guncelle(self.nb.currentIndex())
+
+    def _v3_navigate(self, hedef):
+        if hedef == "parsel":
+            self.parsel_sorgu_ac()
+            self._v3_nav_guncelle(self.nb.currentIndex())
+            return
+        self.nb.setCurrentIndex(int(hedef))
+        self._v3_nav_guncelle(int(hedef))
+
+    def _v3_nav_guncelle(self, indeks):
+        for dugme, hedef in getattr(self, "v3_nav_buttons", []):
+            dugme.blockSignals(True)
+            dugme.setChecked(hedef == indeks)
+            dugme.blockSignals(False)
 
     def _kisayollar(self):
         def ks(tus, fonk, baglam=Qt.ShortcutContext.WindowShortcut, ust=None):
