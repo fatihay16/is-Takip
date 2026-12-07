@@ -1487,6 +1487,9 @@ class KayitliParsellerHaritasi(QDialog):
         self.detay.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.detay.setAlignment(Qt.AlignmentFlag.AlignTop)
         yan_ly.addWidget(self.detay, 1)
+        self.fen_butonlar = QVBoxLayout()
+        self.fen_butonlar.setSpacing(5)
+        yan_ly.addLayout(self.fen_butonlar)
         yakin = QHBoxLayout()
         eksi = QPushButton("−")
         eksi.setToolTip("Uzaklaştır")
@@ -2049,6 +2052,30 @@ class KayitliParsellerHaritasi(QDialog):
         kart.append("</div>")
         self.detay.setTextFormat(Qt.TextFormat.RichText)
         self.detay.setText("".join(kart))
+        # Fen kayıtları için ayrı eylem düğmeleri; harita penceresinin sahibi FenSekmesi'ne döner.
+        while self.fen_butonlar.count():
+            item = self.fen_butonlar.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        callback = getattr(self.parent(), "harita_fen_kaydini_ac", None)
+        if callable(callback):
+            gorulen = set()
+            for islem in isler:
+                kimlik = islem.get("work_id") or islem.get("id")
+                if kimlik in (None, "") or kimlik in gorulen:
+                    continue
+                gorulen.add(kimlik)
+                etiket = f"Fen işini aç  ·  #{islem.get('work_id') or islem.get('id')}"
+                dugme = QPushButton(etiket)
+                dugme.setToolTip("Fen Klasörü'nde ilgili işi bulur ve seçer.")
+                dugme.clicked.connect(lambda _=False, wid=islem.get("work_id"), fid=islem.get("id"),
+                                       mah=islem.get("mahalle"): callback(wid, fid, mah))
+                self.fen_butonlar.addWidget(dugme)
+        elif isler:
+            uyari = QLabel("Fen kaydını açmak için haritayı Fen Klasörü sekmesinden açın.")
+            uyari.setWordWrap(True)
+            self.fen_butonlar.addWidget(uyari)
 
     def _fen_islerini_bul(self, r):
         hedef = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
