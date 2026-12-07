@@ -1508,6 +1508,10 @@ class KayitliParsellerHaritasi(QDialog):
         self.hareket_oklari.setChecked(True)
         self.hareket_oklari.toggled.connect(self._ciz)
         sol_ly.addWidget(self.hareket_oklari)
+        self.fen_yogunluk = QCheckBox("Fen işi yoğunluğunu göster")
+        self.fen_yogunluk.setToolTip("Her parselin ilişkili Fen işi sayısını harita üzerinde işaretler.")
+        self.fen_yogunluk.toggled.connect(self._ciz)
+        sol_ly.addWidget(self.fen_yogunluk)
         self.katman_listesi = QListWidget()
         self.katman_listesi.currentItemChanged.connect(self.filtrele)
         sol_ly.addWidget(self.katman_listesi, 1)
@@ -1554,6 +1558,18 @@ class KayitliParsellerHaritasi(QDialog):
         grup_yakin.setToolTip("Seçtiğiniz tüm parselleri aynı anda harita ekranına sığdırır.")
         grup_yakin.clicked.connect(self.coklu_secim_grubuna_yakinlas)
         yan_ly.addWidget(grup_yakin)
+        rapor_btn = QPushButton("Seçili parsellerin inceleme raporu")
+        rapor_btn.setToolTip("Seçili parsellerin alan, durum ve temel bilgilerini özetler.")
+        rapor_btn.clicked.connect(self.coklu_secim_inceleme_raporu)
+        yan_ly.addWidget(rapor_btn)
+        fen_analiz_btn = QPushButton("Fen bağlantı analizini göster")
+        fen_analiz_btn.setToolTip("Seçili parsellerle ilişkili Fen işlerini topluca listeler.")
+        fen_analiz_btn.clicked.connect(self.coklu_secim_fen_analizi)
+        yan_ly.addWidget(fen_analiz_btn)
+        hareket_kars_btn = QPushButton("Eski / yeni parsel karşılaştırması")
+        hareket_kars_btn.setToolTip("Seçili parsellerin geçtiği Fen kayıtlarındaki eski, ara ve yeni parselleri karşılaştırır.")
+        hareket_kars_btn.clicked.connect(self.coklu_secim_hareket_karsilastir)
+        yan_ly.addWidget(hareket_kars_btn)
         self.fen_butonlar = QVBoxLayout()
         self.fen_butonlar.setSpacing(5)
         yan_ly.addLayout(self.fen_butonlar)
@@ -1894,6 +1910,163 @@ class KayitliParsellerHaritasi(QDialog):
             f"<b>Durum dağılımı:</b> {html.escape(durum_metni)}<hr>{liste}</div>"
         )
 
+    def coklu_secim_inceleme_raporu(self):
+        """Seçili parseller için ekrandan okunabilir toplu inceleme özeti."""
+        kayitlar = self.coklu_secim_kayitlari()
+        if not kayitlar:
+            QMessageBox.information(self, "İnceleme raporu", "Önce haritadan bir veya daha fazla parsel seçin.")
+            return
+        durumlar, nitelikler = {}, {}
+        alan_toplam, alan_adet = 0.0, 0
+        satirlar = []
+        for r in kayitlar:
+            durum = str(r.get("status") or "Belirsiz")
+            durumlar[durum] = durumlar.get(durum, 0) + 1
+            nitelik = str(r.get("nitelik") or "Nitelik belirtilmemiş")
+            nitelikler[nitelik] = nitelikler.get(nitelik, 0) + 1
+            try:
+                if r.get("alan") not in (None, ""):
+                    alan_toplam += float(r.get("alan"))
+                    alan_adet += 1
+            except (TypeError, ValueError):
+                pass
+            satirlar.append(
+                f"{r.get('mahalle') or '-'} · {r.get('ada') or '-'}/{r.get('parsel') or '-'}"
+                f" · {durum} · {r.get('alan') or 'Alan yok'} m² · {nitelik}"
+            )
+        alan_metni = (f"{alan_toplam:,.2f} m²".replace(",", "X").replace(".", ",").replace("X", ".")
+                      if alan_adet else "Kayıtlı alan bilgisi bulunamadı")
+        durum_metni = " | ".join(f"{k}: {v}" for k, v in sorted(durumlar.items()))
+        nitelik_metni = " | ".join(f"{k}: {v}" for k, v in sorted(nitelikler.items()))
+        metin = (
+            f"<h3>Seçili Parsel İnceleme Özeti</h3>"
+            f"<b>Parsel sayısı:</b> {len(kayitlar)}<br>"
+            f"<b>Toplam kayıtlı alan:</b> {html.escape(alan_metni)} "
+            f"<span style='color:#64748B'>(alanı bulunan {alan_adet} kayıt)</span><br>"
+            f"<b>Durum dağılımı:</b> {html.escape(durum_metni)}<br>"
+            f"<b>Nitelik dağılımı:</b> {html.escape(nitelik_metni)}"
+            "<hr><b>Parsel listesi</b><br>" +
+            "<br>".join(html.escape(x) for x in satirlar)
+            + "<hr><span style='color:#64748B'>Alan toplamı yalnızca veritabanında kayıtlı alanların toplamıdır; resmî ölçüm değildir.</span>"
+        )
+        kutu = QMessageBox(self)
+        kutu.setWindowTitle("Seçili parsellerin inceleme raporu")
+        kutu.setIcon(QMessageBox.Icon.Information)
+        kutu.setTextFormat(Qt.TextFormat.RichText)
+        kutu.setText(metin)
+        kutu.setStandardButtons(QMessageBox.StandardButton.Ok)
+        kutu.setMinimumWidth(650)
+        kutu.exec()
+
+    def coklu_secim_fen_analizi(self):
+        """Seçili parsellerle ilişkili Fen işlerini tek listede toplar."""
+        kayitlar = self.coklu_secim_kayitlari()
+        if not kayitlar:
+            QMessageBox.information(self, "Fen bağlantı analizi", "Önce haritadan parsel seçin.")
+            return
+        eslesmeler = []
+        gorulen = set()
+        for r in kayitlar:
+            parsel_no = f"{r.get('mahalle') or '-'} · {r.get('ada') or '-'}/{r.get('parsel') or '-'}"
+            for fen in self._fen_islerini_bul(r):
+                kimlik = fen.get("work_id") or fen.get("id")
+                anahtar = (kimlik, str(fen.get("tur") or ""), str(fen.get("tarih") or ""))
+                if anahtar in gorulen:
+                    continue
+                gorulen.add(anahtar)
+                eslesmeler.append((parsel_no, fen))
+        if not eslesmeler:
+            QMessageBox.information(self, "Fen bağlantı analizi", "Seçili parsellerle eşleşen kayıtlı Fen işi bulunamadı.")
+            return
+        satirlar = []
+        for parsel_no, fen in eslesmeler:
+            kimlik = fen.get("work_id") or fen.get("id") or "-"
+            satirlar.append(
+                f"<tr><td>{html.escape(parsel_no)}</td>"
+                f"<td>#{html.escape(str(kimlik))}</td>"
+                f"<td>{html.escape(str(fen.get('tur') or 'Tür belirtilmemiş'))}</td>"
+                f"<td>{html.escape(str(fen.get('tarih') or 'Tarih yok'))}</td></tr>"
+            )
+        metin = (
+            f"<h3>Fen bağlantı analizi</h3><b>Seçili parsel:</b> {len(kayitlar)}"
+            f"<br><b>Eşleşen parsel–Fen işi bağlantısı:</b> {len(eslesmeler)}"
+            "<table width='100%' cellspacing='4'><tr><th>Parsel</th><th>Fen no</th><th>İşlem</th><th>Tarih</th></tr>"
+            + "".join(satirlar) + "</table>"
+        )
+        kutu = QMessageBox(self)
+        kutu.setWindowTitle("Fen bağlantı analizi")
+        kutu.setIcon(QMessageBox.Icon.Information)
+        kutu.setTextFormat(Qt.TextFormat.RichText)
+        kutu.setText(metin)
+        kutu.setStandardButtons(QMessageBox.StandardButton.Ok)
+        kutu.setMinimumWidth(760)
+        kutu.exec()
+
+    def coklu_secim_hareket_karsilastir(self):
+        """Fen kayıtlarında seçili parsellerin eski/ara/yeni taraflarını karşılaştırır."""
+        kayitlar = self.coklu_secim_kayitlari()
+        if not kayitlar:
+            QMessageBox.information(self, "Parsel hareket karşılaştırması", "Önce haritadan parsel seçin.")
+            return
+        secili_anahtarlar = {
+            self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel")): r for r in kayitlar
+        }
+        satirlar, gorulen = [], set()
+        for fen in self.fen_kayitlari:
+            eski = list(fen.get("eski") or [])
+            ara = list(fen.get("ara") or [])
+            yeni = list(fen.get("yeni") or [])
+            tum = [("Eski", eski), ("Ara", ara), ("Yeni", yeni)]
+            eslesen = []
+            for taraf, liste in tum:
+                for ada, parsel in liste:
+                    anahtar = self._anahtar(fen.get("mahalle"), ada, parsel)
+                    if anahtar in secili_anahtarlar:
+                        eslesen.append((taraf, f"{ada}/{parsel}"))
+            if not eslesen:
+                continue
+            kimlik = fen.get("work_id") or fen.get("id")
+            imza = (kimlik, str(fen.get("tur") or ""), str(fen.get("tarih") or ""))
+            if imza in gorulen:
+                continue
+            gorulen.add(imza)
+            def liste_yaz(liste):
+                return ", ".join(f"{a}/{p}" for a, p in liste) or "—"
+            eslesen_metin = ", ".join(f"{taraf}: {no}" for taraf, no in eslesen)
+            satirlar.append(
+                f"<tr><td>#{html.escape(str(kimlik or '-'))}</td>"
+                f"<td>{html.escape(str(fen.get('tur') or 'Tür yok'))}</td>"
+                f"<td>{html.escape(str(fen.get('tarih') or 'Tarih yok'))}</td>"
+                f"<td>{html.escape(liste_yaz(eski))}</td>"
+                f"<td>{html.escape(liste_yaz(ara))}</td>"
+                f"<td>{html.escape(liste_yaz(yeni))}</td>"
+                f"<td>{html.escape(eslesen_metin)}</td></tr>"
+            )
+        if not satirlar:
+            QMessageBox.information(
+                self, "Parsel hareket karşılaştırması",
+                "Seçili parsellerin eski/ara/yeni listelerinde geçtiği bir Fen hareket kaydı bulunamadı."
+            )
+            return
+        metin = (
+            "<h3>Eski / Ara / Yeni Parsel Karşılaştırması</h3>"
+            f"<b>Seçili parsel:</b> {len(kayitlar)}<br>"
+            f"<b>Eşleşen Fen hareketi:</b> {len(satirlar)}"
+            "<table width='100%' cellspacing='3'><tr><th>Fen no</th><th>İşlem</th><th>Tarih</th>"
+            "<th>Eski parseller</th><th>Ara parseller</th><th>Yeni parseller</th><th>Seçili parselin yeri</th></tr>"
+            + "".join(satirlar) + "</table>"
+            "<hr><span style='color:#64748B'>Karşılaştırma, kayıtlı Fen işindeki eski/ara/yeni parsel listelerine dayanır; "
+            "geometrik sınır veya resmî kadastro karşılaştırması değildir.</span>"
+        )
+        kutu = QMessageBox(self)
+        kutu.setWindowTitle("Eski / yeni parsel karşılaştırması")
+        kutu.setIcon(QMessageBox.Icon.Information)
+        kutu.setTextFormat(Qt.TextFormat.RichText)
+        kutu.setText(metin)
+        kutu.setStandardButtons(QMessageBox.StandardButton.Ok)
+        kutu.setMinimumWidth(1000)
+        kutu.exec()
+
     def coklu_secim_kopyala(self):
         kayitlar = self.coklu_secim_kayitlari()
         if not kayitlar:
@@ -2020,6 +2193,34 @@ class KayitliParsellerHaritasi(QDialog):
                     hedefler.append((r, merkez))
                 else:
                     merkezler[self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))] = merkez
+        # Parsel başına ilişkili Fen işi sayısını harita üzerinde yoğunluk işaretiyle göster.
+        if hasattr(self, "fen_yogunluk") and self.fen_yogunluk.isChecked():
+            fen_sayilari = {}
+            for fen in self.fen_kayitlari:
+                kimlik = fen.get("work_id") or fen.get("id") or id(fen)
+                anahtarlar = {
+                    self._anahtar(fen.get("mahalle"), a, p)
+                    for a, p in list(fen.get("eski") or []) + list(fen.get("yeni") or []) + list(fen.get("ara") or [])
+                }
+                for anahtar in anahtarlar:
+                    fen_sayilari.setdefault(anahtar, set()).add(kimlik)
+            for anahtar, merkez in merkezler.items():
+                adet = len(fen_sayilari.get(anahtar, set()))
+                if not adet:
+                    continue
+                yaricap = 8.0 + min(adet, 8) * 2.0
+                isaret = self.sahne.addEllipse(
+                    merkez.x() - yaricap, merkez.y() - yaricap, yaricap * 2, yaricap * 2,
+                    QPen(QColor("#B45309"), 1.8), QBrush(QColor(245, 158, 11, 105))
+                )
+                isaret.setZValue(3)
+                isaret.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                sayi_yazi = self.sahne.addText(str(adet))
+                sayi_yazi.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+                sayi_yazi.setDefaultTextColor(QColor("#713F12"))
+                sayi_yazi.setPos(merkez.x() - 4, merkez.y() - 8)
+                sayi_yazi.setZValue(4)
+                sayi_yazi.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         # Eski parselden devam parsellerine yönlü bağlantı çizgileri.
         if self.hareket_oklari.isChecked():
             for r, bitis in hedefler:
@@ -2066,6 +2267,8 @@ class KayitliParsellerHaritasi(QDialog):
             ("#E7E0F7", "Hareket zinciri"),
             ("#E8EDF3", "Bekleyen / belirsiz"),
         ]
+        if hasattr(self, "fen_yogunluk") and self.fen_yogunluk.isChecked():
+            lejant.append(("#F59E0B", "Fen işi yoğunluğu (sayı)"))
         for sira, (renk, aciklama) in enumerate(lejant):
             yy = lejant_y + 12 + sira * 16
             kutu = self.sahne.addRect(lejant_x, yy, 11, 10, QPen(QColor("#687987"), 0.7), QBrush(QColor(renk)))
