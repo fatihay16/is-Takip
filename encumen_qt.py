@@ -1262,7 +1262,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.detay = QtWidgets.QTextEdit()
         self.detay.setObjectName("v3KayitDetayPanel")
         self.detay.setReadOnly(True)
-        self.detay.setMinimumWidth(300)
+        self.detay.setMinimumWidth(260)
+        self.detay.setMaximumWidth(520)
         self.detay.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self.detay.document().setDocumentMargin(14)
         self.detay.setPlaceholderText("Bir kayıt seçtiğinizde ayrıntıları burada görüntülenir.")
@@ -1490,7 +1491,11 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.detay_acik = self.detay_eylem.isChecked()
         self.detay.setVisible(self.detay_acik)
         if self.detay_acik:
-            self.bolme.setSizes([max(self.bolme.width() - 320, 400), 320])
+            # Paneli pencere genişliğine göre aç; dar ekranlarda tabloya da yeterli alan bırak.
+            toplam = max(self.bolme.width(), 620)
+            panel = min(420, max(280, int(toplam * 0.34)))
+            panel = min(panel, toplam - 340)
+            self.bolme.setSizes([toplam - panel, panel])
             self.detay_guncelle()
         if kaydet:
             ayar_yaz("detay", "1" if self.detay_acik else "0")
