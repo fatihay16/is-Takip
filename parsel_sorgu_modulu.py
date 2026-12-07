@@ -1284,6 +1284,19 @@ class ParselHaritaAlani(QWidget):
         p.end()
 
 
+class ParselDurumSatirDelegate(QStyledItemDelegate):
+    """Qt stil sayfasından bağımsız olarak her hücrenin satır zeminini boyar."""
+    def paint(self, painter, option, index):
+        renk = index.data(Qt.ItemDataRole.UserRole)
+        if renk:
+            option = QStyleOptionViewItem(option)
+            option.backgroundBrush = QBrush(QColor(renk))
+            option.palette.setColor(QPalette.ColorRole.Base, QColor(renk))
+            option.palette.setColor(QPalette.ColorRole.AlternateBase, QColor(renk))
+            option.palette.setColor(QPalette.ColorRole.Highlight, QColor(renk))
+        super().paint(painter, option, index)
+
+
 class GrafikAlani(QWidget):
     def __init__(self, detay):
         super().__init__()
@@ -1529,6 +1542,9 @@ class Detay(QDialog):
         tablo.setAlternatingRowColors(False)
         tablo.setWordWrap(True)
         tablo.setSortingEnabled(False)
+        tablo.setShowGrid(False)
+        tablo.setItemDelegate(ParselDurumSatirDelegate(tablo))
+        tablo.setStyleSheet("QTableWidget { background: transparent; } QTableWidget::item { padding: 7px 6px; border: 0px; } QTableWidget::item:selected { border: 1px solid #FFFFFF; }")
         koyu = QColor(self.pal.get("cv_bg", "#FFFFFF")).lightness() < 115
         # Zaman çizelgesindeki belirgin kart renklerine yakın, tüm satıra uygulanan güçlü tonlar.
         renkler = {
@@ -1551,6 +1567,8 @@ class Detay(QDialog):
             arka, on = renkler.get(durum, renkler["Belirsiz"])
             for j, deger in enumerate(degerler):
                 oge = QTableWidgetItem(deger)
+                # Renk bilgisini özel delegate'e de ver; böylece tema/QSS hücre zeminini ezemez.
+                oge.setData(Qt.ItemDataRole.UserRole, arka)
                 oge.setBackground(QBrush(QColor(arka)))
                 oge.setForeground(QBrush(QColor(on)))
                 if j in (0, 1, 2, 4, 5):
