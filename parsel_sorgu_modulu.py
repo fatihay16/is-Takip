@@ -3695,20 +3695,37 @@ class App(QMainWindow):
         ana.setContentsMargins(22, 18, 22, 14)
         ana.setSpacing(13)
 
-        bar = QHBoxLayout()
-        bar.addWidget(self.btn("Excel şablonu oluştur", self.template))
-        bar.addWidget(self.btn("Excel içe aktar", self.import_excel))
-        bar.addWidget(self.vurgu(self.btn("İş listesinden aktar", self.is_listesinden_aktar)))
-        bar.addWidget(self.btn("Sonuçları İş Takip'e yaz", self.tum_sonuclari_takibe_yaz))
+        # İşlemler tek uzun satıra sıkıştırılmasın: iki gruplu, nefes alan araç alanı.
+        arac_karti = QFrame()
+        arac_karti.setObjectName("v3ParselAracKarti")
+        arac_izgara = QGridLayout(arac_karti)
+        arac_izgara.setContentsMargins(12, 10, 12, 10)
+        arac_izgara.setHorizontalSpacing(8)
+        arac_izgara.setVerticalSpacing(8)
         self.kapalilari_goster = QCheckBox("Kapanan işlerin parsellerini de göster")
+        self.kapalilari_goster.setObjectName("v3ParselKapananGoster")
         self.kapalilari_goster.toggled.connect(lambda _v: self.refresh())
-        bar.addWidget(self.kapalilari_goster)
-        bar.addWidget(self.btn("Seçili satırı sil", self.delete_selected))
-        bar.addWidget(self.btn("Listeyi temizle", self.clear_rows))
-        bar.addWidget(self.btn("Hareket servisini ayarla", lambda: HareketAyar(self).exec()))
-        bar.addStretch(1)
-        bar.addWidget(self.btn("Excel'e aktar", self.export_excel))
-        ana.addLayout(bar)
+        araclar = [
+            ("Excel şablonu oluştur", self.template, 0, 0, False),
+            ("Excel içe aktar", self.import_excel, 0, 1, False),
+            ("İş listesinden aktar", self.is_listesinden_aktar, 0, 2, True),
+            ("Sonuçları İş Takip'e yaz", self.tum_sonuclari_takibe_yaz, 0, 3, False),
+            ("Seçili satırları sil", self.delete_selected, 1, 0, False),
+            ("Listeyi temizle", self.clear_rows, 1, 1, False),
+            ("Hareket servisini ayarla", lambda: HareketAyar(self).exec(), 1, 2, False),
+            ("Excel'e aktar", self.export_excel, 1, 3, False),
+        ]
+        for metin, komut, satir, sutun, ana_eylem in araclar:
+            dugme = self.btn(metin, komut)
+            dugme.setMinimumHeight(36)
+            dugme.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            if ana_eylem:
+                self.vurgu(dugme)
+            arac_izgara.addWidget(dugme, satir, sutun)
+        arac_izgara.addWidget(self.kapalilari_goster, 2, 0, 1, 4)
+        for sutun in range(4):
+            arac_izgara.setColumnStretch(sutun, 1)
+        ana.addWidget(arac_karti)
 
         form = QGroupBox("Yeni Parsel Kaydı  ·  Elle Ekle")
         form.setObjectName("v3ParselForm")
@@ -3756,8 +3773,14 @@ class App(QMainWindow):
         ana.addLayout(sayac_bar)
 
         # V2: hızlı filtreler. Yalnızca ekranda gösterilen satırları süzer; kayıtları veya TKGM sorgu akışını değiştirmez.
-        filtre_bar = QHBoxLayout()
-        filtre_bar.addWidget(QLabel("Hızlı filtre:"))
+        filtre_karti = QFrame()
+        filtre_karti.setObjectName("v3ParselFiltreKarti")
+        filtre_bar = QHBoxLayout(filtre_karti)
+        filtre_bar.setContentsMargins(10, 7, 10, 7)
+        filtre_bar.setSpacing(9)
+        hizli_etiket = QLabel("HIZLI FİLTRE")
+        hizli_etiket.setObjectName("v3ParselBolumEtiketi")
+        filtre_bar.addWidget(hizli_etiket)
         self.parsel_filtre = QComboBox()
         self.parsel_filtre.setObjectName("v3ParselHizliFiltre")
         self.parsel_filtre.addItem("Tüm parseller", "tum")
@@ -3784,8 +3807,10 @@ class App(QMainWindow):
         # V2: Ctrl+F ile arama alanına hızlı geçiş.
         self.parsel_ara_kisayol = QShortcut(QKeySequence("Ctrl+F"), self)
         self.parsel_ara_kisayol.activated.connect(self.parsel_arama_odakla)
-        filtre_bar.addWidget(self.btn("Filtreyi temizle", self.parsel_filtre_temizle))
-        ana.addLayout(filtre_bar)
+        temizle_filtre = self.btn("Filtreyi temizle", self.parsel_filtre_temizle)
+        temizle_filtre.setMinimumHeight(34)
+        filtre_bar.addWidget(temizle_filtre)
+        ana.addWidget(filtre_karti)
 
         self.model = ParselModel(self.pal)
         self.tree = QTableView()
@@ -3875,7 +3900,9 @@ class App(QMainWindow):
         self.parsel_splitter.setSizes([930, 340])
         ana.addWidget(self.parsel_splitter, 1)
         self.tree.selectionModel().currentRowChanged.connect(self.parsel_panel_guncelle)
+        self.tree.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayaci_guncelle())
         self.parsel_panel_guncelle()
+        self.secim_sayaci_guncelle()
 
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
@@ -3896,6 +3923,11 @@ class App(QMainWindow):
         self.sayac_etiket.setStyleSheet("color:#18334d;font-weight:bold;" if (not self.koyu and not self.tk) else "font-weight:bold;")
         alt_bar.addSpacing(14)
         alt_bar.addWidget(self.sayac_etiket)
+        self.secim_etiket = QLabel("Seçili: 0")
+        self.secim_etiket.setObjectName("v3ParselSecimSayaci")
+        self.secim_etiket.setMinimumWidth(105)
+        self.secim_etiket.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        alt_bar.addWidget(self.secim_etiket)
         alt_bar.addWidget(self.btn("Seçilileri kopyala", self.secili_satirlari_kopyala))
         alt_bar.addWidget(self.btn("Seçili satırları sorgula", lambda: self.start_queries(secili=True)))
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
@@ -3906,6 +3938,9 @@ class App(QMainWindow):
             QGroupBox#v3ParselForm::title { subcontrol-origin:margin; left:14px; padding:0 6px; }
             QLabel#v3ParselSayac { background:palette(base); }
             QFrame#v3ParselDetayPanel { background:palette(alternate-base); border:1px solid palette(mid); border-radius:12px; }
+            QFrame#v3ParselAracKarti, QFrame#v3ParselFiltreKarti { background:palette(alternate-base); border:1px solid palette(mid); border-radius:12px; }
+            QLabel#v3ParselBolumEtiketi { font-size:8pt; font-weight:800; letter-spacing:1px; color:palette(mid); }
+            QLabel#v3ParselSecimSayaci { background:#1769D2; color:white; border-radius:8px; padding:7px 10px; font-weight:800; }
             QLabel#v3ParselPanelTitle { padding-bottom:5px; }
             QTableView#v3ParselTablo { border:1px solid palette(mid); border-radius:9px; gridline-color:palette(mid); padding:3px; }
             QTableView#v3ParselTablo::item:selected { background-color:#1769D2; color:#FFFFFF; }
@@ -3976,6 +4011,17 @@ class App(QMainWindow):
         b = QPushButton(metin)
         b.clicked.connect(lambda _c=False: komut())
         return b
+
+    def secim_sayaci_guncelle(self):
+        """Çoklu seçimin görünür ve anlaşılır sayacı."""
+        if not hasattr(self, "secim_etiket"):
+            return
+        adet = len(self.secili_indeksler())
+        self.secim_etiket.setText(f"Seçili: {adet}")
+        self.secim_etiket.setToolTip(
+            "Seçili satırlar toplu sorgulama/kopyalama işlemlerinde kullanılır."
+            if adet else "Tablodan bir veya daha fazla satır seçin. Ctrl ve Shift ile çoklu seçim yapabilirsiniz."
+        )
 
     def secili_indeksler(self):
         """Seçili görünür satırların kaynak rows indekslerini güvenilir biçimde döndür."""
