@@ -1285,16 +1285,15 @@ class ParselHaritaAlani(QWidget):
 
 
 class ParselDurumSatirDelegate(QStyledItemDelegate):
-    """Qt stil sayfasından bağımsız olarak her hücrenin satır zeminini boyar."""
-    def paint(self, painter, option, index):
+    """Qt'nin her hücre çiziminde satırın durum rengini uygular."""
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
         renk = index.data(Qt.ItemDataRole.UserRole)
         if renk:
-            option = QStyleOptionViewItem(option)
-            option.backgroundBrush = QBrush(QColor(renk))
-            option.palette.setColor(QPalette.ColorRole.Base, QColor(renk))
-            option.palette.setColor(QPalette.ColorRole.AlternateBase, QColor(renk))
-            option.palette.setColor(QPalette.ColorRole.Highlight, QColor(renk))
-        super().paint(painter, option, index)
+            zemin = QColor(renk)
+            option.backgroundBrush = QBrush(zemin)
+            option.palette.setColor(QPalette.ColorRole.Base, zemin)
+            option.palette.setColor(QPalette.ColorRole.AlternateBase, zemin)
 
 
 class GrafikAlani(QWidget):
