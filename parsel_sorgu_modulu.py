@@ -1305,8 +1305,32 @@ class KayitliParselSekli(QGraphicsPolygonItem):
         super().mousePressEvent(event)
 
 
+class ZoomableParselView(QGraphicsView):
+    """Fare tekerleği ve + / - düğmeleriyle yakınlaşıp uzaklaşılabilen parsel görünümü."""
+    def __init__(self, scene, parent=None):
+        super().__init__(scene, parent)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setBackgroundBrush(QColor("#F5F7FA"))
+
+    def yakinlastir(self, carpan):
+        yeni = self.transform().m11() * carpan
+        if 0.035 <= yeni <= 45:
+            self.scale(carpan, carpan)
+
+    def wheelEvent(self, event):
+        delta = event.angleDelta().y()
+        if delta:
+            self.yakinlastir(1.22 if delta > 0 else 1 / 1.22)
+            event.accept()
+        else:
+            super().wheelEvent(event)
+
+
 class KayitliParsellerHaritasi(QDialog):
-    """Yalnızca yerel SQLite verisindeki kayıtlı geometrileri gösterir; ağ/TKGM isteği yapmaz."""
+    """Yerel TKGM geometrilerini mahalle ve Fen işi katmanlarıyla gösterir; ağ isteği yapmaz."""
     DURUM_RENK = {
         "Aktif": ("#DDF3E3", "#23834A"),
         "Pasif": ("#FCE6D5", "#C66A25"),
@@ -1315,17 +1339,19 @@ class KayitliParsellerHaritasi(QDialog):
         "Hata": ("#F8DEDE", "#B94141"),
     }
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, fen_kayitlari=None):
         super().__init__(parent)
         self.setWindowTitle("Kayıtlı Parseller Haritası")
-        self.resize(1180, 780)
-        self.setMinimumSize(820, 560)
+        self.resize(1450, 850)
+        self.setMinimumSize(980, 620)
         self.kayitlar = []
         self.gosterilen = []
+        self.fen_kayitlari = list(fen_kayitlari or [])
         self._verileri_oku()
+
         ana = QVBoxLayout(self)
         ust = QHBoxLayout()
-        baslik = QLabel("Kayıtlı Parseller")
+        baslik = QLabel("Kayıtlı Parseller Haritası")
         baslik.setStyleSheet("font-size:15pt;font-weight:700;")
         ust.addWidget(baslik)
         self.sayac = QLabel()
@@ -1344,16 +1370,35 @@ class KayitliParsellerHaritasi(QDialog):
         self.durum.currentIndexChanged.connect(self.filtrele)
         ust.addWidget(self.durum)
         ana.addLayout(ust)
+
         govde = QSplitter(Qt.Orientation.Horizontal)
+        sol = QWidget()
+        sol_ly = QVBoxLayout(sol)
+        sol_ly.setContentsMargins(8, 8, 8, 8)
+        sol_ly.addWidget(QLabel("KATMANLAR"))
+        self.katman_turu = QComboBox()
+        self.katman_turu.addItem("Mahallelere göre", "mahalle")
+        self.katman_turu.addItem("Fen işlerine göre", "is")
+        self.katman_turu.currentIndexChanged.connect(self.katmanlari_doldur)
+        sol_ly.addWidget(self.katman_turu)
+        self.katman_listesi = QListWidget()
+        self.katman_listesi.currentItemChanged.connect(self.filtrele)
+        sol_ly.addWidget(self.katman_listesi, 1)
+        self.katman_bilgi = QLabel("Bir mahalle veya iş seçerek haritayı daraltın.")
+        self.katman_bilgi.setWordWrap(True)
+        sol_ly.addWidget(self.katman_bilgi)
+        sol.setMinimumWidth(190)
+        sol.setMaximumWidth(270)
+        govde.addWidget(sol)
+
         self.sahne = QGraphicsScene(self)
-        self.harita = QGraphicsView(self.sahne)
-        self.harita.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self.harita.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
-        self.harita.setBackgroundBrush(QColor("#F5F7FA"))
+        self.harita = ZoomableParselView(self.sahne)
         govde.addWidget(self.harita)
+
         yan = QWidget()
         yan_ly = QVBoxLayout(yan)
         self.detay_baslik = QLabel("Parsel seçin")
+        self.detay_baslik.setWordWrap(True)
         self.detay_baslik.setStyleSheet("font-size:12pt;font-weight:700;")
         yan_ly.addWidget(self.detay_baslik)
         self.detay = QLabel("Haritada bir parsele tıklayarak kayıt bilgilerini görüntüleyin.")
@@ -1361,16 +1406,30 @@ class KayitliParsellerHaritasi(QDialog):
         self.detay.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.detay.setAlignment(Qt.AlignmentFlag.AlignTop)
         yan_ly.addWidget(self.detay, 1)
-        ac = QPushButton("Haritayı tüm parsellere sığdır")
-        ac.clicked.connect(self.harita_sigdir)
-        yan_ly.addWidget(ac)
+        yakin = QHBoxLayout()
+        eksi = QPushButton("−")
+        eksi.setToolTip("Uzaklaştır")
+        eksi.clicked.connect(lambda: self.harita.yakinlastir(1 / 1.35))
+        arti = QPushButton("+")
+        arti.setToolTip("Yakınlaştır")
+        arti.clicked.connect(lambda: self.harita.yakinlastir(1.35))
+        yakin.addWidget(eksi)
+        yakin.addWidget(arti)
+        yan_ly.addLayout(yakin)
+        tumune = QPushButton("Katmanın tamamını göster")
+        tumune.clicked.connect(self.harita_sigdir)
+        yan_ly.addWidget(tumune)
         govde.addWidget(yan)
-        govde.setStretchFactor(0, 1)
-        govde.setSizes([900, 260])
+        govde.setStretchFactor(0, 0)
+        govde.setStretchFactor(1, 1)
+        govde.setStretchFactor(2, 0)
+        govde.setSizes([220, 970, 260])
         ana.addWidget(govde, 1)
-        aciklama = QLabel("Yalnızca bu bilgisayardaki parsel_kayitlari.db içinde koordinatı/geometrisi bulunan parseller çizilir. TKGM'ye sorgu gönderilmez.")
+
+        aciklama = QLabel("Fare tekerleğiyle yakınlaşın/uzaklaşın, sol tuşla haritayı sürükleyin. Yalnızca yerel parsel_kayitlari.db içindeki koordinatı bulunan kayıtlar çizilir; TKGM'ye sorgu gönderilmez.")
         aciklama.setWordWrap(True)
         ana.addWidget(aciklama)
+        self.katmanlari_doldur()
         self.filtrele()
 
     @staticmethod
@@ -1399,6 +1458,10 @@ class KayitliParsellerHaritasi(QDialog):
             for pol in coords:
                 poligon_ekle(pol)
         return sonuc
+
+    @staticmethod
+    def _anahtar(mahalle, ada, parsel):
+        return (katla(str(mahalle or "")), katla(str(ada or "")), katla(str(parsel or "")))
 
     def _verileri_oku(self):
         try:
@@ -1451,7 +1514,8 @@ class KayitliParsellerHaritasi(QDialog):
                         for parca in str(alt.get("koordinatlar") or "").split(";"):
                             try:
                                 lat, lon = [float(x.strip()) for x in parca.split(",", 1)]
-                                ap.append((lon, lat))
+                                if math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
+                                    ap.append((lon, lat))
                             except (TypeError, ValueError):
                                 continue
                         if len(ap) >= 3:
@@ -1460,12 +1524,54 @@ class KayitliParsellerHaritasi(QDialog):
                         alt_kayit = dict(r)
                         alt_kayit.update(alt)
                         alt_kayit["mahalle"] = r.get("mahalle")
+                        alt_kayit["status"] = alt.get("durum") or r.get("status")
                         alt_kayit["_hareket_parseli"] = True
                         self.kayitlar.append({"kayit": alt_kayit, "ringler": ar})
+
+    def katmanlari_doldur(self, *_):
+        if not hasattr(self, "katman_listesi"):
+            return
+        self.katman_listesi.blockSignals(True)
+        self.katman_listesi.clear()
+        tur = self.katman_turu.currentData()
+        if tur == "mahalle":
+            from PySide6.QtWidgets import QListWidgetItem
+            tum = QListWidgetItem("Tüm mahalleler")
+            tum.setData(Qt.ItemDataRole.UserRole, None)
+            self.katman_listesi.addItem(tum)
+            mahalleler = sorted({str(x["kayit"].get("mahalle") or "").strip()
+                                 for x in self.kayitlar if str(x["kayit"].get("mahalle") or "").strip()},
+                                key=lambda x: katla(x))
+            for mah in mahalleler:
+                it = QListWidgetItem(mah)
+                it.setData(Qt.ItemDataRole.UserRole, ("mahalle", katla(mah)))
+                self.katman_listesi.addItem(it)
+            self.katman_bilgi.setText(f"{len(mahalleler)} mahalle katmanı")
+        else:
+            from PySide6.QtWidgets import QListWidgetItem
+            tum = QListWidgetItem("Tüm Fen işleri")
+            tum.setData(Qt.ItemDataRole.UserRole, None)
+            self.katman_listesi.addItem(tum)
+            for i, r in enumerate(self.fen_kayitlari):
+                eski = ", ".join(f"{a}/{p}" for a, p in (r.get("eski") or []))
+                yeni = ", ".join(f"{a}/{p}" for a, p in (r.get("yeni") or []))
+                islem = r.get("tur") or "Fen işi"
+                is_no = f"#{r.get('work_id')}" if r.get("work_id") else f"Fen #{r.get('id') or i+1}"
+                aciklama = f"{is_no} · {r.get('mahalle') or '-'} · {islem} · {eski or '–'} → {yeni or '–'}"
+                it = QListWidgetItem(aciklama)
+                anahtarlar = set()
+                for a, p in list(r.get("eski") or []) + list(r.get("yeni") or []):
+                    anahtarlar.add(self._anahtar(r.get("mahalle"), a, p))
+                it.setData(Qt.ItemDataRole.UserRole, ("is", anahtarlar))
+                self.katman_listesi.addItem(it)
+            self.katman_bilgi.setText(f"{len(self.fen_kayitlari)} Fen işi katmanı")
+        self.katman_listesi.setCurrentRow(0)
+        self.katman_listesi.blockSignals(False)
 
     def filtrele(self, *_):
         aranan = katla(self.ara.text().strip()) if hasattr(self, "ara") else ""
         durum = self.durum.currentData() if hasattr(self, "durum") else "tum"
+        secim = self.katman_listesi.currentItem().data(Qt.ItemDataRole.UserRole) if hasattr(self, "katman_listesi") and self.katman_listesi.currentItem() else None
         self.gosterilen = []
         for item in self.kayitlar:
             r = item["kayit"]
@@ -1474,9 +1580,13 @@ class KayitliParsellerHaritasi(QDialog):
                 continue
             if durum != "tum" and str(r.get("status") or "Bekliyor") != durum:
                 continue
+            if secim and secim[0] == "mahalle" and katla(str(r.get("mahalle") or "")) != secim[1]:
+                continue
+            if secim and secim[0] == "is" and self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel")) not in secim[1]:
+                continue
             if item["ringler"]:
                 self.gosterilen.append(item)
-        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel / {len(self.kayitlar)} kayıt")
+        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel")
         self._ciz()
 
     def _ciz(self):
@@ -1484,20 +1594,16 @@ class KayitliParsellerHaritasi(QDialog):
         noktalar = [p for item in self.gosterilen for ring in item["ringler"] for p in ring]
         if not noktalar:
             self.sahne.setSceneRect(0, 0, 900, 600)
-            yazi = self.sahne.addText("Bu filtrede çizilebilir koordinatı olan parsel bulunamadı.\nKoordinatı olmayan kayıtlar korunur; yeni TKGM sorgusu yapılmaz.")
-            yazi.setPos(180, 260)
+            yazi = self.sahne.addText("Bu katmanda çizilebilir koordinatı olan parsel bulunamadı.\nKoordinatı olmayan kayıtlar korunur; yeni TKGM sorgusu yapılmaz.")
+            yazi.setPos(150, 260)
             return
         minx, maxx = min(p[0] for p in noktalar), max(p[0] for p in noktalar)
         miny, maxy = min(p[1] for p in noktalar), max(p[1] for p in noktalar)
         dx, dy = max(maxx-minx, 1e-10), max(maxy-miny, 1e-10)
-        # Enlem-boylam oranını yaklaşık metreye çevirerek görsel deformasyonu azalt.
         orta_lat = (miny + maxy) / 2
         xcarpan = max(math.cos(math.radians(orta_lat)), 0.15)
         genislik, yukseklik = 1200.0, 850.0
-        sx = genislik / (dx * xcarpan)
-        sy = yukseklik / dy
-        olcek = min(sx, sy)
-        cizilen = 0
+        olcek = min(genislik / (dx * xcarpan), yukseklik / dy)
         for item in self.gosterilen:
             r = item["kayit"]
             st = str(r.get("status") or "Bekliyor")
@@ -1508,13 +1614,13 @@ class KayitliParsellerHaritasi(QDialog):
                 pol = QPolygonF([QPointF((x-minx)*xcarpan*olcek, (maxy-y)*olcek) for x, y in ring])
                 oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi)
                 self.sahne.addItem(oge)
-                cizilen += 1
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
-        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel / {len(self.kayitlar)} kayıt • {cizilen} geometri")
+        self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel • Fare tekerleğiyle yakınlaşın")
 
     def harita_sigdir(self):
         if self.sahne.items():
+            self.harita.resetTransform()
             self.harita.fitInView(self.sahne.itemsBoundingRect().adjusted(-20, -20, 20, 20),
                                   Qt.AspectRatioMode.KeepAspectRatio)
 
@@ -1533,6 +1639,10 @@ class KayitliParsellerHaritasi(QDialog):
             ("Yeni parseller", (r.get("yeni_parseller") or "-").replace("; ", ", ")),
         ]
         self.detay.setText("\n".join(f"{k}: {v}" for k, v in alanlar))
+        self.harita.centerOn(self.harita.mapToScene(self.harita.mapFromGlobal(self.cursor().pos())))
+        self.harita.yakinlastir(1.35)
+
+
 
 
 class ParselDurumSatirDelegate(QStyledItemDelegate):
@@ -2424,7 +2534,6 @@ class App(QMainWindow):
         bar.addWidget(self.btn("Seçili satırı sil", self.delete_selected))
         bar.addWidget(self.btn("Listeyi temizle", self.clear_rows))
         bar.addWidget(self.btn("Hareket servisini ayarla", lambda: HareketAyar(self).exec()))
-        bar.addWidget(self.vurgu(self.btn("Kayıtlı Parseller Haritası", self.kayitli_parseller_haritasi_ac)))
         bar.addStretch(1)
         bar.addWidget(self.btn("Excel'e aktar", self.export_excel))
         ana.addLayout(bar)
@@ -2605,11 +2714,6 @@ class App(QMainWindow):
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
-
-    def kayitli_parseller_haritasi_ac(self):
-        """Kayıtlı koordinatları gösterir; TKGM isteği göndermez."""
-        pencere = KayitliParsellerHaritasi(self)
-        pencere.exec()
 
     def sutun_menusu_ac(self, konum):
         menu = QMenu(self)
