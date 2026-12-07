@@ -649,7 +649,7 @@ class Silinenler(QtWidgets.QDialog):
 
 # ---------------------------------------------------------------- Pasif parseller
 class PasifListe(QtWidgets.QDialog):
-    """Pasife düşen parsellerin listesi: alan, nitelik, yeni parseller, işlem. Çift tık: parsel hareket listesi."""
+    """Pasife düşen parsellerin listesi; çift tıkla hareket zinciri açılır."""
     BASLIK = [("Onay", 90), ("Mahalle", 130), ("Sorgulanan parsel", 120), ("Alan (m²)", 90), ("Nitelik", 120),
               ("Yeni (aktif) parseller", 220), ("İşlem", 170), ("İş no", 60), ("İş durumu", 130), ("Son kontrol", 120)]
 
@@ -660,28 +660,49 @@ class PasifListe(QtWidgets.QDialog):
         self.setWindowTitle("Pasif Parseller")
         self.setModal(True)
         self.setObjectName("v3PasifParseller")
-        self.resize(1320, 600)
+        self.resize(1320, 680)
         v = QtWidgets.QVBoxLayout(self)
-        h = QtWidgets.QHBoxLayout()
-        h.addWidget(QtWidgets.QLabel("Ara:"))
-        self.ara = QtWidgets.QLineEdit()
-        self.ara.setMinimumWidth(190)
-        self.ara.textChanged.connect(lambda _: self.yukle())
-        h.addWidget(self.ara)
-        self.sadece = QtWidgets.QCheckBox("Yalnız onay bekleyenler")
-        self.sadece.toggled.connect(lambda _: self.yukle())
-        h.addWidget(self.sadece)
-        h.addWidget(_dugme("Seçili parseli onayla", self.onayla))
-        h.addWidget(_dugme("Yenile", self.yukle))
-        h.addStretch(1)
-        self.say = QtWidgets.QLabel("")
-        h.addWidget(self.say)
-        v.addLayout(h)
-        ac = QtWidgets.QLabel("Parsel Sorgu'da pasif çıkan parseller. Satıra çift tıklayınca parselin hareket listesi (özet, tablo, grafik) açılır. "
-                              "İş 'Tescillendi' yapılınca onay uyarısı kendiliğinden kalkar; kayıt burada ve Fen Klasörü'nde durur.")
+        v.setContentsMargins(22, 20, 22, 20)
+        v.setSpacing(12)
+        baslik = QtWidgets.QLabel("Pasif Parsel Takibi")
+        baslik.setObjectName("v3PasifBaslik")
+        v.addWidget(baslik)
+        ac = QtWidgets.QLabel("TKGM sorgusunda pasif duruma geçen parselleri ve bunlardan oluşan yeni aktif parselleri izleyin. Bir satıra çift tıklayarak parsel hareket zincirini açabilirsiniz.")
+        ac.setObjectName("v3PasifAciklama")
         ac.setWordWrap(True)
         v.addWidget(ac)
+        arac = QtWidgets.QFrame()
+        arac.setObjectName("v3PasifAracCubugu")
+        h = QtWidgets.QHBoxLayout(arac)
+        h.setContentsMargins(12, 9, 12, 9)
+        h.setSpacing(9)
+        et = QtWidgets.QLabel("Ara")
+        et.setObjectName("v3PasifEtiket")
+        h.addWidget(et)
+        self.ara = QtWidgets.QLineEdit()
+        self.ara.setObjectName("v3PasifArama")
+        self.ara.setPlaceholderText("Mahalle, ada/parsel veya nitelik ara…")
+        self.ara.setMinimumWidth(250)
+        self.ara.textChanged.connect(lambda _: self.yukle())
+        h.addWidget(self.ara, 1)
+        self.sadece = QtWidgets.QCheckBox("Yalnız onay bekleyenler")
+        self.sadece.setObjectName("v3PasifOnayFiltresi")
+        self.sadece.toggled.connect(lambda _: self.yukle())
+        h.addWidget(self.sadece)
+        h.addWidget(_dugme("Seçili parseli onayla", self.onayla, "vurgu"))
+        h.addWidget(_dugme("Yenile", self.yukle))
+        v.addWidget(arac)
+        bilgi = QtWidgets.QHBoxLayout()
+        ipucu = QtWidgets.QLabel("Detay için satıra çift tıklayın")
+        ipucu.setObjectName("v3PasifIpucu")
+        bilgi.addWidget(ipucu)
+        bilgi.addStretch(1)
+        self.say = QtWidgets.QLabel("")
+        self.say.setObjectName("v3PasifSayac")
+        bilgi.addWidget(self.say)
+        v.addLayout(bilgi)
         self.tv = _kolon_tablo(app, [a for a, _ in self.BASLIK], [w for _, w in self.BASLIK])
+        self.tv.setObjectName("v3PasifTablo")
         self.tv.doubleClicked.connect(lambda _: self.detay())
         v.addWidget(self.tv, 1)
         self.yukle()
@@ -725,7 +746,7 @@ class PasifListe(QtWidgets.QDialog):
                     it.setForeground(QtGui.QBrush(QtGui.QColor(ek.KIRMIZI)))
                 self.tv.setItem(n, c, it)
         bek = sum(1 for _, _, p, *_ in satirlar if p["onay"])
-        self.say.setText(f"{len(satirlar)} pasif parsel · {bek} onay bekliyor")
+        self.say.setText(f"{len(satirlar)} pasif parsel  ·  {bek} onay bekliyor")
 
     def secili(self):
         sat = sorted({i.row() for i in self.tv.selectionModel().selectedRows()})
@@ -736,7 +757,7 @@ class PasifListe(QtWidgets.QDialog):
         if not sec:
             self.app.bilgi("Uyarı", "Önce satır(lar)ı seçin.")
             return
-        n = self.app.parsel_onay_kaldir(sec)  # eski mekanizma: onay_bekliyor=0, iş durumuna dokunmaz
+        n = self.app.parsel_onay_kaldir(sec)
         self.yukle()
         self.say.setText(f"{n} kayıt onaylandı")
 
@@ -744,12 +765,12 @@ class PasifListe(QtWidgets.QDialog):
         sec = self.secili()
         if not sec or sec[0] not in self.kayitlar:
             return
-        self.app.zincir_detay(self.kayitlar[sec[0]])  # Özet / Tablo / Grafik
+        self.app.zincir_detay(self.kayitlar[sec[0]])
 
 
 # ---------------------------------------------------------------- Rapor ayarları
 class RaporAyar(QtWidgets.QDialog):
-    """Raporların üstündeki kurum başlığı / logo ve altındaki imza alanı ayarları."""
+    """Raporların kurum başlığı, logo ve imza alanı ayarları."""
     ALANLAR = [("kurum", "Kurum adı"), ("birim", "Birim adı"), ("hazirlayan", "Hazırlayan (ad soyad)"),
                ("hazirlayan_unvan", "Hazırlayan unvanı"), ("onaylayan", "Onaylayan (ad soyad)"),
                ("onaylayan_unvan", "Onaylayan unvanı")]
@@ -760,32 +781,54 @@ class RaporAyar(QtWidgets.QDialog):
         self.setWindowTitle("Rapor başlığı ve imza ayarları")
         self.setModal(True)
         self.setObjectName("v3RaporAyar")
-        g = QtWidgets.QGridLayout(self)
-        g.setContentsMargins(14, 12, 14, 12)
-        g.setVerticalSpacing(7)
+        self.resize(760, 610)
+        v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(24, 22, 24, 22)
+        v.setSpacing(13)
+        baslik = QtWidgets.QLabel("Rapor Kimliği ve İmza Düzeni")
+        baslik.setObjectName("v3RaporBaslik")
+        v.addWidget(baslik)
+        aciklama = QtWidgets.QLabel("Raporlarda görünecek kurum bilgilerini, logoyu ve imza alanlarını buradan düzenleyin. Değişiklikleri önizleyerek kontrol edebilirsiniz.")
+        aciklama.setObjectName("v3RaporAciklama")
+        aciklama.setWordWrap(True)
+        v.addWidget(aciklama)
+        kurum_kutu = QtWidgets.QGroupBox("Kurum ve sorumlu bilgileri")
+        kurum_kutu.setObjectName("v3RaporGrup")
+        g = QtWidgets.QGridLayout(kurum_kutu)
+        g.setContentsMargins(16, 20, 16, 14)
+        g.setHorizontalSpacing(14)
+        g.setVerticalSpacing(10)
         self.v = {}
         for i, (k, ad) in enumerate(self.ALANLAR):
             et = QtWidgets.QLabel(ad)
-            et.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            g.addWidget(et, i, 0)
+            et.setObjectName("v3RaporEtiket")
             self.v[k] = QtWidgets.QLineEdit(ek.ayar("rapor_" + k))
-            self.v[k].setMinimumWidth(380)
-            g.addWidget(self.v[k], i, 1, 1, 2)
-        n = len(self.ALANLAR)
-        et = QtWidgets.QLabel("Logo (isteğe bağlı)")
-        et.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        g.addWidget(et, n, 0)
+            self.v[k].setObjectName("v3RaporAlani")
+            self.v[k].setMinimumHeight(36)
+            g.addWidget(et, i, 0)
+            g.addWidget(self.v[k], i, 1)
+        v.addWidget(kurum_kutu)
+        logo_kutu = QtWidgets.QGroupBox("Rapor logosu")
+        logo_kutu.setObjectName("v3RaporGrup")
+        lg = QtWidgets.QGridLayout(logo_kutu)
+        lg.setContentsMargins(16, 20, 16, 14)
+        lg.setHorizontalSpacing(10)
         self.v["logo"] = QtWidgets.QLineEdit(ek.ayar("rapor_logo"))
-        g.addWidget(self.v["logo"], n, 1)
-        g.addWidget(_dugme("Seç", self.logo_sec), n, 2)
-        self.imza = QtWidgets.QCheckBox("Raporun altına imza alanı ekle (Hazırlayan / Onaylayan)")
+        self.v["logo"].setObjectName("v3RaporAlani")
+        self.v["logo"].setMinimumHeight(36)
+        self.v["logo"].setPlaceholderText("Logo dosyasının yolu")
+        lg.addWidget(self.v["logo"], 0, 0)
+        lg.addWidget(_dugme("Logo Seç", self.logo_sec), 0, 1)
+        v.addWidget(logo_kutu)
+        self.imza = QtWidgets.QCheckBox("Raporun altına Hazırlayan / Onaylayan imza alanı ekle")
+        self.imza.setObjectName("v3RaporImza")
         self.imza.setChecked(ek.ayar("rapor_imza") != "0")
-        g.addWidget(self.imza, n + 1, 1, 1, 2)
-        h = QtWidgets.QHBoxLayout()
-        h.addWidget(_dugme("Kaydet", self.kaydet, "vurgu"))
-        h.addWidget(_dugme("Önizleme", self.onizle))
-        h.addStretch(1)
-        g.addLayout(h, n + 2, 1, 1, 2)
+        v.addWidget(self.imza)
+        alt = QtWidgets.QHBoxLayout()
+        alt.addStretch(1)
+        alt.addWidget(_dugme("Önizleme", self.onizle))
+        alt.addWidget(_dugme("Kaydet", self.kaydet, "vurgu"))
+        v.addLayout(alt)
 
     def logo_sec(self):
         p, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Logo seçin (PNG veya JPG)", "", "Resim (*.png *.jpg *.jpeg)")
