@@ -1709,6 +1709,9 @@ class App(QMainWindow):
         self.parsel_ara.textChanged.connect(lambda _t: self.refresh())
         self.parsel_ara.editingFinished.connect(lambda: ayar_yaz("v2_parsel_ara", self.parsel_ara.text().strip()))
         filtre_bar.addWidget(self.parsel_ara, 1)
+        # V2: Ctrl+F ile arama alanına hızlı geçiş.
+        self.parsel_ara_kisayol = QShortcut(QKeySequence("Ctrl+F"), self)
+        self.parsel_ara_kisayol.activated.connect(self.parsel_arama_odakla)
         filtre_bar.addWidget(self.btn("Filtreyi temizle", self.parsel_filtre_temizle))
         ana.addLayout(filtre_bar)
 
@@ -2162,9 +2165,14 @@ class App(QMainWindow):
     def gorunen_satirlar(self):
         return [r for r in self.rows if self.kapalilari_goster.isChecked() or not self.kapali_mi(r)]
 
+    def parsel_arama_odakla(self):
+        self.parsel_ara.setFocus()
+        self.parsel_ara.selectAll()
+
     def parsel_filtre_temizle(self):
         self.parsel_filtre.setCurrentIndex(0)
         self.parsel_ara.clear()
+        ayar_yaz("v2_parsel_ara", "")
 
     @staticmethod
     def _kontrol_tarihi(row):
