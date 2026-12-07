@@ -56,3 +56,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Listelenen sayısı mevcut filtre ve arama sonucunu gösterir.
 - Yalnızca ekrandaki özet bilgidir; veritabanına yazma veya TKGM isteği yoktur.
 - Kod GitHub'a işlendi; masaüstü ortamında çalıştırma testi bu oturumda yapılamadı.
+
+
+## V2 beşinci paket — Seçili parselleri panoya kopyalama
+
+- Parsel Sorgu alt araç çubuğuna "Seçilileri kopyala" eklendi.
+- Çoklu satır seçimi desteklenir.
+- İl, ilçe, mahalle, ada, parsel, durum, alan, nitelik, işlem, yeni parseller ve son kontrol alanları sekme ayrımlı biçimde panoya alınır; Excel'e doğrudan yapıştırılabilir.
+- Kopyalama yalnızca panoyu kullanır; veritabanına veya TKGM sorgu akışına dokunmaz.
+- Kod GitHub'a işlendi; masaüstü ortamında çalıştırma testi bu oturumda yapılamadı.
