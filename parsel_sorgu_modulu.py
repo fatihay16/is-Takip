@@ -1567,18 +1567,21 @@ class KayitliParsellerHaritasi(QDialog):
             for i, r in enumerate(self.fen_kayitlari):
                 eski = ", ".join(f"{a}/{p}" for a, p in (r.get("eski") or []))
                 yeni = ", ".join(f"{a}/{p}" for a, p in (r.get("yeni") or []))
+                ara = ", ".join(f"{a}/{p}" for a, p in (r.get("ara") or []))
                 islem = r.get("tur") or "Fen işi"
                 is_no = f"#{r.get('work_id')}" if r.get("work_id") else f"Fen #{r.get('id') or i+1}"
-                aciklama = f"{is_no} · {r.get('mahalle') or '-'} · {islem} · {eski or '–'} → {yeni or '–'}"
+                aciklama = f"{is_no} · {r.get('mahalle') or '-'} · {islem} · {eski or '–'} → {yeni or '–'}" + (f" · Ara: {ara}" if ara else "")
                 it = QListWidgetItem(aciklama)
                 anahtarlar = set()
-                for a, p in list(r.get("eski") or []) + list(r.get("yeni") or []):
+                for a, p in list(r.get("eski") or []) + list(r.get("yeni") or []) + list(r.get("ara") or []):
                     anahtarlar.add(self._anahtar(r.get("mahalle"), a, p))
                 it.setData(Qt.ItemDataRole.UserRole, ("is", anahtarlar))
                 self.katman_listesi.addItem(it)
             self.katman_bilgi.setText(f"{len(self.fen_kayitlari)} Fen işi katmanı")
         self.katman_listesi.setCurrentRow(0)
         self.katman_listesi.blockSignals(False)
+        # Katman türü değiştiğinde yeni listenin filtresi ve yakın görünümü hemen uygulansın.
+        self.filtrele()
 
     def filtrele(self, *_):
         aranan = katla(self.ara.text().strip()) if hasattr(self, "ara") else ""
@@ -1602,6 +1605,7 @@ class KayitliParsellerHaritasi(QDialog):
         self._ciz()
 
     def _ciz(self):
+        self.secili_kayit, self.secili_sekil = None, None
         self.sahne.clear()
         noktalar = [p for item in self.gosterilen for ring in item["ringler"] for p in ring]
         if not noktalar:
