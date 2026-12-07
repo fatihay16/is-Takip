@@ -876,6 +876,23 @@ QLabel#v3RaporOzetEtiket {{
 QLabel#v3RaporOzetDeger {{
     color:{t['METIN']}; font-size:18pt; font-weight:750;
 }}
+/* ---- V3 Fen Klasörü çalışma alanı */
+QFrame#v3FenFiltreKarti, QFrame#v3FenIslemKarti {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:12px;
+}}
+QLabel#v3FenBolumEtiketi {{
+    color:{t['VURGU_K']}; font-size:8pt; font-weight:800;
+    letter-spacing:1px; padding:3px 4px;
+}}
+QLineEdit#v3FenSonucArama {{
+    min-height:31px; padding:6px 11px; border-radius:9px;
+}}
+QLabel#v3FenSayac {{
+    background:{t['BASLIK']}; color:{t['SOLUK']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:7px 10px; font-weight:650;
+}}
 """
 
 
