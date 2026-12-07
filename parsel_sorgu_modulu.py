@@ -13,11 +13,11 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
 from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer)
-from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence
+from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
+                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1730,6 +1730,9 @@ class App(QMainWindow):
         bs = self.tree.horizontalHeader()
         bs.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         bs.setStretchLastSection(False)
+        # V2: kullanıcı sağ tık menüsünden görmek istediği sütunları seçebilir.
+        bs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        bs.customContextMenuRequested.connect(self.sutun_menusu_ac)
         for j, w in enumerate(ParselModel.GENISLIK):
             self.tree.setColumnWidth(j, w)
         if _et:
@@ -1809,6 +1812,20 @@ class App(QMainWindow):
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
+
+    def sutun_menusu_ac(self, konum):
+        menu = QMenu(self)
+        menu.addSection("Görüntülenecek sütunlar")
+        for i, baslik in enumerate(ParselModel.BASLIK):
+            eylem = QAction(baslik, menu)
+            eylem.setCheckable(True)
+            eylem.setChecked(not self.tree.isColumnHidden(i))
+            eylem.toggled.connect(lambda gorunur, sutun=i: self.tree.setColumnHidden(sutun, not gorunur))
+            menu.addAction(eylem)
+        menu.addSeparator()
+        tumunu_goster = menu.addAction("Tüm sütunları göster")
+        tumunu_goster.triggered.connect(lambda: [self.tree.setColumnHidden(i, False) for i in range(len(ParselModel.BASLIK))])
+        menu.exec(self.tree.horizontalHeader().mapToGlobal(konum))
 
     def _tablo_genisliklerini_ayarla(self):
         """Tablo sütunlarını pencerenin güncel genişliğine orantılı biçimde yay."""
