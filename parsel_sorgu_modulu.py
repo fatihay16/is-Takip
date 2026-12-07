@@ -2198,6 +2198,8 @@ class KayitliParsellerHaritasi(QDialog):
             zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
             if r.get("_hareket_parseli"):
                 zemin, kenar = "#E7E0F7", "#7555A5"
+            if self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel")) in self._fen_etki_anahtarlar:
+                zemin, kenar = "#C9E8FF", "#087E9B"
             tum_noktalar = [p for ring in item["ringler"] for p in ring]
             for ring in item["ringler"]:
                 pol = QPolygonF([QPointF((x-orta_lon)*lon_m*olcek, (orta_lat-y)*lat_m*olcek) for x, y in ring])
@@ -2604,6 +2606,7 @@ class KayitliParsellerHaritasi(QDialog):
         no = islem.get("work_id") or islem.get("id") or "-"
         self._fen_etki_baslik = f"Fen #{no}"
         self.filtrele()
+        self._komsulari_vurgula()
         bulunan = sum(
             1 for item in self.gosterilen
             if self._anahtar(item["kayit"].get("mahalle"), item["kayit"].get("ada"), item["kayit"].get("parsel")) in anahtarlar
