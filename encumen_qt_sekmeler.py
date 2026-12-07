@@ -394,7 +394,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.gdata = {"harc": [], "tek": [], "mahalle": [], "muellif": [], "aylik": ([], [], [])}
+        self.gdata = {"harc": [], "tek": [], "mahalle": [], "muellif": [], "durum": [], "aylik": ([], [], [])}
         self.trend_rows = []
         v = QtWidgets.QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 10)
@@ -423,6 +423,33 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         ac.setWordWrap(True)
         ac.setObjectName("v3GrafikBilgi")
         v.addWidget(ac)
+
+        # Filtrelenen kayitlar icin yonetici ozeti
+        ozet_satiri = QtWidgets.QHBoxLayout()
+        ozet_satiri.setSpacing(10)
+        self.kpi_degerleri = {}
+        for anahtar, baslik, vurgu in (
+            ("toplam", "TOPLAM IS", "mavi"),
+            ("aktif", "AKTIF IS", "mor"),
+            ("tescil", "TESCILLENDI", "yesil"),
+            ("tahsilat", "TAHSIL EDILEN", "turuncu"),
+        ):
+            kart = QtWidgets.QFrame()
+            kart.setObjectName("v3RaporOzetKarti")
+            kart.setProperty("vurgu", vurgu)
+            kv = QtWidgets.QVBoxLayout(kart)
+            kv.setContentsMargins(14, 9, 14, 9)
+            kv.setSpacing(3)
+            etiket = QtWidgets.QLabel(baslik)
+            etiket.setObjectName("v3RaporOzetEtiket")
+            deger = QtWidgets.QLabel("--")
+            deger.setObjectName("v3RaporOzetDeger")
+            self.kpi_degerleri[anahtar] = deger
+            kv.addWidget(etiket)
+            kv.addWidget(deger)
+            ozet_satiri.addWidget(kart, 1)
+        v.addLayout(ozet_satiri)
+
         self.gnb = QtWidgets.QTabWidget()
         self.gnb.setObjectName("v3GrafikSekmeleri")
         v.addWidget(self.gnb, 1)
@@ -434,10 +461,15 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.c4 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "En yüksek tekil harçlar (ilk 10)", self.gdata["tek"], tl, sol=270, maks=42))
         self.c2 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Mahalle bazlı iş sayısı (ilk 12)", self.gdata["mahalle"], lambda x: str(x)))
         self.c3 = GrafikKutu(lambda p, w, h: pasta(p, w, h, "Müellife göre iş sayısı", self.gdata["muellif"]))
+        self.c7 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "İşlerin durum dağılımı", self.gdata["durum"], lambda x: str(x), sol=175, maks=28), 170)
         g.addWidget(self.c1, 0, 0)
         g.addWidget(self.c4, 0, 1)
         g.addWidget(self.c2, 1, 0)
         g.addWidget(self.c3, 1, 1)
+        g.addWidget(self.c7, 2, 0, 1, 2)
+        g.setRowStretch(0, 1)
+        g.setRowStretch(1, 1)
+        g.setRowStretch(2, 1)
         self.gnb.addTab(genel, "Genel")
 
         trend = QtWidgets.QWidget()
@@ -467,7 +499,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.gnb.addTab(trend, "Aylık trend")
 
     def kutular(self):
-        return (self.c1, self.c2, self.c3, self.c4, self.c5, self.c6)
+        return (self.c1, self.c2, self.c3, self.c4, self.c5, self.c6, self.c7)
 
     def ciz_hepsi(self):
         for c in self.kutular():
@@ -481,14 +513,24 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
     def guncelle(self, tum=None):
         if tum is None:
             tum = self.app.tum_kayitlar()
-        harc, mah, mue, tek, trend = {}, {}, {}, [], []
+        harc, mah, mue, durumlar, tek, trend = {}, {}, {}, {}, [], []
+        toplam_ucret = 0
+        tescil_sayisi = 0
+        aktif_sayisi = 0
         for _, d in tum:
             if self.glf.uygun(d):
                 trend.append(d)
             if not (self.glf.uygun(d) and self.gta.uygun(d)):
                 continue
+            durum = str(d.get("onay") or "Belirtilmemiş").strip() or "Belirtilmemiş"
+            durumlar[durum] = durumlar.get(durum, 0) + 1
+            if durum == "Tescillendi":
+                tescil_sayisi += 1
+            elif durum not in ("Askıda Kaldı", "İptal"):
+                aktif_sayisi += 1
             m = d["muellif"] or "(Belirtilmemiş)"
             u = ek.para(d["alinan_ucret"])
+            toplam_ucret += u
             harc[m] = harc.get(m, 0) + u
             mue[m] = mue.get(m, 0) + 1
             if d["mahalle"]:
@@ -498,7 +540,12 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         sirali = lambda x: sorted(x.items(), key=lambda t: (-t[1], ek.tr_sira(t[0])))
         self.gdata = {"harc": [t for t in sirali(harc) if t[1] > 0][:12],
                       "tek": sorted(tek, key=lambda t: (-t[1], ek.tr_sira(t[0])))[:10],
-                      "mahalle": sirali(mah)[:12], "muellif": sirali(mue), "aylik": ([], [], [])}
+                      "mahalle": sirali(mah)[:12], "muellif": sirali(mue),
+                      "durum": sirali(durumlar), "aylik": ([], [], [])}
+        self.kpi_degerleri["toplam"].setText(f"{sum(durumlar.values()):,}".replace(",", "."))
+        self.kpi_degerleri["aktif"].setText(f"{aktif_sayisi:,}".replace(",", "."))
+        self.kpi_degerleri["tescil"].setText(f"{tescil_sayisi:,}".replace(",", "."))
+        self.kpi_degerleri["tahsilat"].setText(ek.para_yaz(toplam_ucret, 0))
         self.trend_rows = trend
         self.trend_hesapla()
         self.ciz_hepsi()
