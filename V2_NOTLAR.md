@@ -191,3 +191,13 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Kart açıklaması ve tarih metni kartın durum rengiyle uyumlu hale getirilir.
 - Tarih sıralama mantığı korunur; kayıt tarihi yoksa tarih uydurulmaz.
 - Yalnızca zaman çizelgesi görünümü değişti. Windows üzerinde gerçek tema testi henüz yapılmadı.
+
+
+## V2 yirmi birinci paket — Zaman çizelgesi tarih aralığı filtresi
+
+- Başlangıç ve bitiş tarihi alanları eklendi (GG/AA/YYYY; nokta ve ISO tarih biçimi de kabul edilir).
+- Filtre uygulanınca yalnız seçilen tarih aralığındaki hareketler listelenir.
+- Tarihi olmayan hareketler, tarih filtresi kullanıldığında dışarıda bırakılır; filtre boşsa tüm kayıtlar gösterilir.
+- Başlangıç/bitiş sırası doğrulanır; hatalı tarih için uyarı verilir.
+- Gösterilen/toplam hareket sayısı ve filtreyi temizleme düğmesi eklendi.
+- Yeni TKGM sorgusu ve veritabanı yazımı yoktur. Windows üzerinde çalışma testi henüz yapılmadı.
