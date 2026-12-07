@@ -40,6 +40,14 @@ def ikon(anahtar, renk="#64748B", boyut=18):
         p.drawPolyline(QtGui.QPolygonF([P(9*s,2*s),P(16*s,6*s),P(9*s,10*s),P(2*s,6*s),P(9*s,2*s)])); p.drawPolyline(QtGui.QPolygonF([P(2*s,9*s),P(9*s,13*s),P(16*s,9*s)])); p.drawPolyline(QtGui.QPolygonF([P(2*s,12*s),P(9*s,16*s),P(16*s,12*s)]))
     elif anahtar == "chart":
         p.drawLine(P(3*s,15*s),P(3*s,3*s)); p.drawLine(P(3*s,15*s),P(16*s,15*s)); p.drawRoundedRect(R(5*s,9*s,2.5*s,6*s),.5*s,.5*s); p.drawRoundedRect(R(9*s,6*s,2.5*s,9*s),.5*s,.5*s); p.drawRoundedRect(R(13*s,3*s,2.5*s,12*s),.5*s,.5*s)
+    elif anahtar == "dashboard":
+        p.drawRoundedRect(R(2*s,2*s,14*s,14*s),2*s,2*s)
+        p.drawLine(P(2*s,7*s),P(16*s,7*s))
+        p.drawLine(P(7*s,7*s),P(7*s,16*s))
+        p.drawRoundedRect(R(4*s,9*s,2*s,2*s),.4*s,.4*s)
+        p.drawRoundedRect(R(9*s,9*s,5*s,2*s),.4*s,.4*s)
+        p.drawRoundedRect(R(4*s,13*s,2*s,1.5*s),.4*s,.4*s)
+        p.drawRoundedRect(R(9*s,13*s,5*s,1.5*s),.4*s,.4*s)
     elif anahtar == "filter":
         path=QtGui.QPainterPath(); path.moveTo(2*s,3*s); path.lineTo(16*s,3*s); path.lineTo(10.5*s,9*s); path.lineTo(10.5*s,15*s); path.lineTo(7.5*s,13*s); path.lineTo(7.5*s,9*s); path.closeSubpath(); p.drawPath(path)
     elif anahtar == "building":
