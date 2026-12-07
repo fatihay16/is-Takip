@@ -39,11 +39,11 @@ jobs:
       - name: Windows EXE oluştur
         shell: pwsh
         run: |
-          $args = @('--noconfirm','--clean','--onefile','--windowed','--name','ImarUygulamalari','--distpath','dist','--workpath','build','--specpath','.','--paths','.','--hidden-import','encumen_qt_pencereler','--hidden-import','encumen_qt_sekmeler','--hidden-import','encumen_tema','--hidden-import','v11_gorsel','--hidden-import','v11_ikonlar','--hidden-import','encumen_kayit','--hidden-import','parsel_baslat','--hidden-import','parsel_sorgu_modulu')
+          $pyiArgs = @('--noconfirm','--clean','--onefile','--windowed','--name','ImarUygulamalari','--distpath','dist','--workpath','build','--specpath','.','--paths','.','--hidden-import','encumen_qt_pencereler','--hidden-import','encumen_qt_sekmeler','--hidden-import','encumen_tema','--hidden-import','v11_gorsel','--hidden-import','v11_ikonlar','--hidden-import','encumen_kayit','--hidden-import','parsel_baslat','--hidden-import','parsel_sorgu_modulu')
           if (Test-Path 'encumen.ico') {
-            $args += @('--icon','encumen.ico','--add-data','encumen.ico;.')
+            $pyiArgs += @('--icon','encumen.ico','--add-data','encumen.ico;.')
           }
-          python -m PyInstaller @args encumen_qt.py
+          python -m PyInstaller @pyiArgs encumen_qt.py
           if (-not (Test-Path 'dist/ImarUygulamalari.exe')) { throw 'EXE çıktısı oluşturulamadı.' }
 
       - name: EXE dosyasını yükle
