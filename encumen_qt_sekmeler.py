@@ -793,13 +793,11 @@ class FenSekmesi(QtWidgets.QWidget):
         self.mah = app.AramaliComboSinif(lambda: None, 24)
         self.mah.addItems(ek.liste("mahalle"))
         self.mah.setEditText("")
-        self.mah.lineEdit().returnPressed.connect(self.ara)
         ust.addWidget(self.mah)
         self.ada, self.par = QtWidgets.QLineEdit(), QtWidgets.QLineEdit()
         for ad, e in (("Ada:", self.ada), ("Parsel:", self.par)):
             ust.addWidget(QtWidgets.QLabel(ad))
             e.setFixedWidth(80)
-            e.returnPressed.connect(self.ara)
             ust.addWidget(e)
         ust.addWidget(_dugme("Ara", self.ara, "vurgu"))
         ust.addWidget(_dugme("Temizle", self.temizle))
@@ -839,6 +837,10 @@ class FenSekmesi(QtWidgets.QWidget):
         v.addWidget(self.say)
         self.graf = ZincirGrafik(270)
         v.addWidget(self.graf)
+        # Arama alanları yazıldıkça tabloyu anlık filtrele.
+        self.mah.lineEdit().textChanged.connect(self.ara)
+        self.ada.textChanged.connect(self.ara)
+        self.par.textChanged.connect(self.ara)
         self.grafik_ciz()
 
     # ---- seçim ve arama
@@ -857,14 +859,11 @@ class FenSekmesi(QtWidgets.QWidget):
 
     def sekme_acildi(self):
         self.mah_doldur()
-        if any(self.son):
-            self.ara()  # başka yerden gelen yeni sonuçları göster
+        # Sekme her açıldığında filtre yoksa tüm mevcut Fen kayıtlarını göster.
+        self.ara()
 
     def tema_degisti(self):
-        if any(self.son):
-            self.ara()
-        else:
-            self.grafik_ciz()
+        self.ara()
 
     def temizle(self):
         self.mah.setEditText("")
@@ -877,10 +876,7 @@ class FenSekmesi(QtWidgets.QWidget):
         self.son = (mah, ada, par)
         self.tv.setRowCount(0)
         self.kayit = {}
-        if not (mah or ada or par):
-            self.say.setText("Arama için mahalle, ada veya parsel yazın.")
-            self.grafik_ciz()
-            return
+        # Boş arama tüm mevcut Fen kayıtlarını getirir; alanlar doldukça sonuç daralır.
         sonuc = ek.fen_ara_sorgu(mah, ada, par)
         for n, r in enumerate(sonuc):
             self.kayit[n] = r
@@ -896,7 +892,7 @@ class FenSekmesi(QtWidgets.QWidget):
                 elif r["rol"] == "yeni":
                     it.setForeground(QtGui.QBrush(renk("FEN_YENI")))
                 self.tv.setItem(n, c, it)
-        self.say.setText(f"{len(sonuc)} kayıt bulundu" if sonuc else "Kayıt bulunamadı")
+        self.say.setText(f"{len(sonuc)} kayıt listeleniyor" if sonuc else "Gösterilecek kayıt bulunamadı")
         if sonuc:
             self.tv.selectRow(0)
         self.grafik_ciz()
