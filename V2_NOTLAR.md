@@ -230,3 +230,14 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Birleşik Parsel Hareketleri tablosunda aktif ve pasif satır renkleri, zaman çizelgesindeki kart tasarımına yakın daha doygun ve belirgin tonlarla güçlendirildi.
 - Durum ve parsel numarası kalın yazılır; durum metni biraz daha büyük gösterilir.
 - Değişiklik yalnızca V2 dalındadır. Windows/PySide6 üzerinde görsel test henüz yapılmadı.
+
+
+## V2 yirmi beşinci paket — Fen Klasörü ve Pasif Parsellerden tam detay
+
+- Fen Klasörü'ndeki çift tık/Hareket listesi ve Pasif Parseller listesindeki detay açma işlemi, ilgili iş kaydıyla eşleşen yerel TKGM parsel kaydını bulursa tam Parsel Detay penceresini açar.
+- Böylece Özet, Parsel Haritası, birleşik Parsel Hareketleri ve Grafik sekmeleri Fen Klasörü ve Pasif Parseller üzerinden de görüntülenebilir.
+- Eşleştirme önce iş numarası-parsel bağlantısı üzerinden yapılır; gerekirse mahalle ve ada/parsel ile yerel kayıt aranır.
+- Yalnızca daha önce kaydedilmiş parsel veritabanı okunur; detay açarken yeni TKGM isteği gönderilmez ve veritabanına yazma yapılmaz.
+- Eşleşen tam TKGM kaydı bulunamazsa mevcut Fen zincir özeti açılmaya devam eder.
+- Grafik, kayıtlı zincir düğümleri/kenarları üzerinden arayüzde çizilir; grafik görüntüsü veritabanına kaydedilmez.
+- Windows/PySide6 gerçek veri testi henüz yapılmadı.
