@@ -1344,18 +1344,27 @@ class Detay(QDialog):
                          "durum": self.row.get("status") or "Belirsiz",
                          "aciklama": self.row.get("pasif_mesaj") or self.row.get("detail") or "Kayıtlı hareket detayı bulunmuyor."}]
         def tarih_oku(kayit):
-            for alan in ("islem_tarihi", "tarih", "date", "created_at", "updated"):
+            # Önce ayrı tarih alanlarını, sonra TKGM açıklamasının içine gömülü tarihi dene.
+            for alan in ("islem_tarihi", "tarih", "date", "created_at", "updated",
+                         "aciklama", "pasif_mesaj", "islem_turu"):
                 deger = str(kayit.get(alan) or "").strip()
                 if not deger:
                     continue
-                try:
-                    return datetime.fromisoformat(deger.replace("Z", "+00:00"))
-                except (TypeError, ValueError):
-                    for bicim in ("%d.%m.%Y", "%d/%m/%Y", "%d.%m.%Y %H:%M", "%d/%m/%Y %H:%M"):
-                        try:
-                            return datetime.strptime(deger, bicim)
-                        except ValueError:
-                            pass
+                adaylar = [deger]
+                if alan in ("aciklama", "pasif_mesaj", "islem_turu"):
+                    eslesme = re.search(r"(?<!\\d)(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})(?!\\d)", deger)
+                    if eslesme:
+                        adaylar.insert(0, eslesme.group(1))
+                for aday in adaylar:
+                    try:
+                        return datetime.fromisoformat(aday.replace("Z", "+00:00"))
+                    except (TypeError, ValueError):
+                        for bicim in ("%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y",
+                                      "%d.%m.%Y %H:%M", "%d/%m/%Y %H:%M"):
+                            try:
+                                return datetime.strptime(aday, bicim)
+                            except ValueError:
+                                pass
             return None
         tarihler = [tarih_oku(k) for k in kayitlar]
         if any(t is not None for t in tarihler):
