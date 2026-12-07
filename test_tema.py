@@ -80,7 +80,7 @@ def _kontrast(a, b):
 
 
 def test_tema_kayit_defteri():
-    assert list(et.TEMALAR)[:2] == ["acik", "koyu"] and len(et.TEMALAR) == 7
+    assert list(et.TEMALAR)[:2] == ["acik", "koyu"] and len(et.TEMALAR) == 10
     assert {"okyanus", "zumrut", "kum", "bordo", "grafit"} <= set(et.TEMALAR)
     for k, (ad, koyu, jeton) in et.TEMALAR.items():
         assert ad and isinstance(koyu, bool)
