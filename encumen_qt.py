@@ -1458,10 +1458,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.kart_guncelle(self.tum_kayitlar())  # kart sayılarının kırmızı rengi temaya göre yenilenir
 
     def tablo_yazi_uygula(self):
-        n = ek.TABLO_PUNTO
+        # V3 okunabilirlik: varsayılan yazıyı ve satır yüksekliğini sıkışık eski
+        # tablo ölçülerinden çıkar; kullanıcı Ctrl+/Ctrl- ile yine değiştirebilir.
+        n = max(9.5, float(ek.TABLO_PUNTO))
         self.tablo.setFont(et.font_yap(n))
-        self.tablo.horizontalHeader().setFont(et.font_yap(max(8.5, round(n * 0.85, 1)), kalin=True, aralik=0.5))
-        self.tablo.verticalHeader().setDefaultSectionSize(round(n * 2.8))
+        self.tablo.horizontalHeader().setFont(et.font_yap(max(9.0, round(n * 0.92, 1)), kalin=True, aralik=0.2))
+        self.tablo.verticalHeader().setDefaultSectionSize(max(30, round(n * 3.15)))
+        self.tablo.horizontalHeader().setMinimumHeight(38)
+        self.tablo.horizontalHeader().setDefaultSectionSize(112)
 
     def yazi_boyut(self, d):
         self.edit_kapat()
