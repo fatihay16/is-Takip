@@ -1970,7 +1970,10 @@ class KayitliParsellerHaritasi(QDialog):
             parsel_no = f"{r.get('mahalle') or '-'} · {r.get('ada') or '-'}/{r.get('parsel') or '-'}"
             for fen in self._fen_islerini_bul(r):
                 kimlik = fen.get("work_id") or fen.get("id")
-                anahtar = (kimlik, str(fen.get("tur") or ""), str(fen.get("tarih") or ""))
+                anahtar = (
+                    self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel")),
+                    kimlik, str(fen.get("tur") or ""), str(fen.get("tarih") or "")
+                )
                 if anahtar in gorulen:
                     continue
                 gorulen.add(anahtar)
@@ -2253,7 +2256,7 @@ class KayitliParsellerHaritasi(QDialog):
         altbaslik.setPos(35, 58)
         altbaslik.setZValue(25)
         lejant_x, lejant_y = 940.0, 735.0
-        lejant_bg = self.sahne.addRect(lejant_x - 12, lejant_y - 12, 225, 92,
+        lejant_bg = self.sahne.addRect(lejant_x - 12, lejant_y - 12, 225, 110,
                                        QPen(QColor("#AAB7C2"), 1), QBrush(QColor(255, 255, 255, 225)))
         lejant_bg.setZValue(24)
         lejant_baslik = self.sahne.addText("LEJANT")
