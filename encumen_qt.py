@@ -1230,6 +1230,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tablo.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.tablo.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tablo.setShowGrid(False)
+        self.tablo.setAlternatingRowColors(True)
         self.tablo.setWordWrap(False)
         self.tablo.verticalHeader().setVisible(False)
         self.tablo.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
