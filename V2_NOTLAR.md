@@ -106,3 +106,13 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Ctrl+F, Parsel Sorgu arama alanına odaklanır ve mevcut metni seçer.
 - Filtreyi temizle komutu, arama metninin kayıtlı tercihini de boşaltır; böylece eski arama sonraki açılışta geri gelmez.
 - Kod GitHub'a işlendi; masaüstü arayüz testi bu oturumda yapılamadı.
+
+
+## V2 on birinci paket — Excel aktarımında filtre kapsamı
+
+- Excel'e aktar düğmesi artık tabloda o anda görünen satırları esas alır.
+- Hızlı filtre, metin araması ve kapalı iş kayıtlarını gizleme tercihi Excel aktarımına da uygulanır.
+- Parsel hareket zinciri sayfası da aynı seçili kayıt kümesinden üretilir; böylece ana sayfa ile zincir sayfasının kapsamı tutarlı kalır.
+- Filtre sonucunda kayıt yoksa boş/yanıltıcı dosya oluşturmak yerine bilgi mesajı gösterilir.
+- Veritabanına, kayıtların içeriğine ve TKGM sorgu akışına müdahale edilmez.
+- Kod GitHub V2 dalına işlendi; Windows/PySide6 üzerinde gerçek Excel açma testi bu oturumda yapılamadı.
