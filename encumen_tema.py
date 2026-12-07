@@ -560,6 +560,36 @@ QLabel#v3ParselPanelTitle {{
     color:{t['METIN']}; font-size:14px; font-weight:700;
 }}
 
+/* ---- V3 Fen Klasörü filtre, tablo ve zincir alanı */
+QLineEdit#v3FenAda, QLineEdit#v3FenParsel,
+QComboBox#v3FenMahalle {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:6px 9px; min-height:22px;
+}}
+QLineEdit#v3FenAda:focus, QLineEdit#v3FenParsel:focus,
+QComboBox#v3FenMahalle:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QLabel#v3FenEtiket {{
+    color:{t['METIN']}; font-weight:600;
+}}
+QLabel#v3FenBilgi {{
+    color:{t['SOLUK']}; background:{t['BASLIK']};
+    border:1px solid {t['KENAR']}; border-radius:9px;
+    padding:9px 11px;
+}}
+QTableWidget#v3FenTablo {{
+    border-radius:11px; alternate-background-color:{t['BASLIK']};
+}}
+QLabel#v3FenSayac {{
+    color:{t['VURGU_K']}; font-weight:700; padding:5px 2px;
+}}
+QWidget#v3FenZincirGrafik {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:11px;
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
