@@ -761,9 +761,9 @@ class Kart(QtWidgets.QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tikla = tikla
         v = QtWidgets.QVBoxLayout(self)
-        v.setContentsMargins(18, 14, 18, 14)
-        v.setSpacing(5)
-        self.setMinimumHeight(92)
+        v.setContentsMargins(20, 16, 20, 16)
+        v.setSpacing(7)
+        self.setMinimumHeight(104)
         self.setToolTip(f"{baslik} — ilgili kayıtları görüntülemek için tıklayın")
         self.sayi = QtWidgets.QLabel("–")
         self.sayi.setObjectName("kartSayi")
@@ -1069,8 +1069,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.nb.currentChanged.connect(self._v3_nav_guncelle)
 
         ana_duzen = QtWidgets.QVBoxLayout(kap)
-        ana_duzen.setContentsMargins(16, 14, 16, 8)
-        ana_duzen.setSpacing(10)
+        ana_duzen.setContentsMargins(18, 16, 18, 12)
+        ana_duzen.setSpacing(12)
 
         # --- sayfa başlığı
         sayfa_baslik = QtWidgets.QHBoxLayout()
