@@ -8,7 +8,7 @@ Her parsel için:
 Günlük istek sayacı vardır; üst sınıra gelince toplu sorgu durur. İl/ilçe/mahalle kimlikleri bir kez
 çözülüp saklanır (eskiden her parsel için 3 ek istek atılıyordu).
 """
-import os, sys, re, json, time, sqlite3, threading, unicodedata
+import os, sys, re, json, time, sqlite3, threading, unicodedata, html
 from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
@@ -17,7 +17,7 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGui
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
+                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1676,7 +1676,48 @@ class App(QMainWindow):
         if _et:
             bs.setFont(_et.font_yap(8.5, kalin=True, aralik=0.5))
         self.tree.doubleClicked.connect(lambda _i: self.detay_ac())
-        ana.addWidget(self.tree, 1)
+
+        # V2: tablo yanında seçili parsele ait canlı özet paneli.
+        self.parsel_panel = QFrame()
+        self.parsel_panel.setMinimumWidth(250)
+        self.parsel_panel.setMaximumWidth(390)
+        self.parsel_panel.setFrameShape(QFrame.Shape.StyledPanel)
+        panel_ly = QVBoxLayout(self.parsel_panel)
+        panel_ly.setContentsMargins(14, 14, 14, 14)
+        panel_ly.setSpacing(9)
+        self.panel_baslik = QLabel("Parsel Detayı")
+        self.panel_baslik.setStyleSheet("font-size:13pt;font-weight:700;")
+        panel_ly.addWidget(self.panel_baslik)
+        self.panel_durum = QLabel("Listeden bir parsel seçin")
+        self.panel_durum.setWordWrap(True)
+        self.panel_durum.setStyleSheet("font-weight:700;padding:7px;border-radius:5px;")
+        panel_ly.addWidget(self.panel_durum)
+        self.panel_metin = QLabel("Seçilen parselin konumu, alanı, niteliği, son kontrolü ve varsa işlem zinciri burada gösterilir.")
+        self.panel_metin.setWordWrap(True)
+        self.panel_metin.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.panel_metin.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        panel_ly.addWidget(self.panel_metin, 1)
+        self.panel_zincir = QLabel("")
+        self.panel_zincir.setWordWrap(True)
+        self.panel_zincir.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        panel_ly.addWidget(self.panel_zincir)
+        self.panel_detay_btn = QPushButton("Hareket zincirini ve ayrıntıları aç")
+        self.panel_detay_btn.clicked.connect(self.detay_ac)
+        panel_ly.addWidget(self.panel_detay_btn)
+        self.panel_kopya_btn = QPushButton("Parsel bilgisini kopyala")
+        self.panel_kopya_btn.clicked.connect(self.parsel_bilgisini_kopyala)
+        panel_ly.addWidget(self.panel_kopya_btn)
+
+        self.parsel_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.parsel_splitter.setChildrenCollapsible(False)
+        self.parsel_splitter.addWidget(self.tree)
+        self.parsel_splitter.addWidget(self.parsel_panel)
+        self.parsel_splitter.setStretchFactor(0, 1)
+        self.parsel_splitter.setStretchFactor(1, 0)
+        self.parsel_splitter.setSizes([900, 310])
+        ana.addWidget(self.parsel_splitter, 1)
+        self.tree.selectionModel().currentRowChanged.connect(self.parsel_panel_guncelle)
+        self.parsel_panel_guncelle()
 
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
@@ -2050,6 +2091,72 @@ class App(QMainWindow):
                 if no and no != kok and no not in out:
                     out.append(no)
         return out
+
+    def parsel_panel_guncelle(self, current=None, previous=None):
+        """Seçili satırın özetini tablo yanında gösterir; TKGM'ye yeni istek göndermez."""
+        if current is None or not current.isValid():
+            sec = self.secili_indeksler()
+            idx = sec[0] if sec else None
+        else:
+            idx = current.data(Qt.ItemDataRole.UserRole)
+        if idx is None or not isinstance(idx, int) or not (0 <= idx < len(self.rows)):
+            self.panel_baslik.setText("Parsel Detayı")
+            self.panel_durum.setText("Listeden bir parsel seçin")
+            self.panel_durum.setStyleSheet("font-weight:700;padding:7px;")
+            self.panel_metin.setText("Seçilen parselin bilgileri burada gösterilir.")
+            self.panel_zincir.setText("")
+            self.panel_detay_btn.setEnabled(False)
+            self.panel_kopya_btn.setEnabled(False)
+            return
+        row = self.rows[idx]
+        no = parsel_kimligi(row.get("ada"), row.get("parsel"))
+        baslik = f"{row.get('ada')} ada {row.get('parsel')} parsel" if str(row.get("ada") or "").strip() not in ("", "0") else f"{row.get('parsel')} parsel"
+        self.panel_baslik.setText(baslik)
+        durum = row.get("status") or "Bekliyor"
+        renk, yazi = self.pal["mesaj"].get(durum, self.pal["mesaj"]["Bekliyor"])
+        self.panel_durum.setText(durum.upper())
+        self.panel_durum.setStyleSheet(f"background:{renk};color:{yazi};font-weight:700;padding:7px;border-radius:5px;")
+        baglar = self.baglar.get(satir_anahtari(row), [])
+        alanlar = [
+            ("İl / İlçe", f"{row.get('il') or '-'} / {row.get('ilce') or '-'}"),
+            ("Mahalle", row.get("mahalle") or "-"),
+            ("Parsel no", no or "-"),
+            ("Alan", (str(row.get("alan")) + " m²") if row.get("alan") else "-"),
+            ("Nitelik", row.get("nitelik") or "-"),
+            ("Son kontrol", son_kontrol_bicim(row.get("updated")) or "-"),
+            ("TKGM mahalle", row.get("tkgm_mahalle") or "-"),
+            ("Bağlı iş kayıtları", ", ".join("#" + str(x) for x in baglar) if baglar else "İş kaydı bağlantısı yok"),
+        ]
+        if durum == "Pasif":
+            alanlar.extend([
+                ("Pasife alınma", row.get("pasif_mesaj") or "Pasif"),
+                ("İşlem", " ".join(x for x in (row.get("islem_turu"), row.get("islem_tarihi")) if x) or "-"),
+                ("Yeni parseller", (row.get("yeni_parseller") or "").replace("; ", ", ") or "-"),
+            ])
+        metin = "<br>".join(f"<b>{html.escape(k)}:</b> {html.escape(str(v))}" for k, v in alanlar)
+        self.panel_metin.setText(metin)
+        try:
+            zincir = json.loads(row.get("devam_parseller") or "[]")
+        except (TypeError, ValueError):
+            zincir = []
+        sonlar = [f"{p.get('ada','')}/{p.get('parsel','')} ({p.get('durum','')})" for p in zincir if p.get("parsel")]
+        if sonlar:
+            self.panel_zincir.setText("<b>Hareket zinciri</b><br>" + html.escape("  →  ".join(sonlar)))
+        elif row.get("yeni_parseller"):
+            self.panel_zincir.setText("<b>Yeni parseller</b><br>" + html.escape(row.get("yeni_parseller", "").replace("; ", ", ")))
+        else:
+            self.panel_zincir.setText("Bu parsel için kayıtlı hareket zinciri yok.")
+        self.panel_detay_btn.setEnabled(True)
+        self.panel_kopya_btn.setEnabled(True)
+
+    def parsel_bilgisini_kopyala(self):
+        sec = self.secili_indeksler()
+        if not sec:
+            return
+        row = self.rows[sec[0]]
+        no = parsel_kimligi(row.get("ada"), row.get("parsel"))
+        metin = f"{row.get('il','')} / {row.get('ilce','')} / {row.get('mahalle','')} / {no}"
+        QGuiApplication.clipboard().setText(metin)
 
     def detay_ac(self):
         sec = self.secili_indeksler()
