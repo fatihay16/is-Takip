@@ -1522,7 +1522,7 @@ class KayitliParsellerHaritasi(QDialog):
         govde.addWidget(sol)
 
         self.sahne = QGraphicsScene(self)
-        self.sahne.selectionChanged.connect(self.coklu_secim_sayaci)
+        self.sahne.selectionChanged.connect(self.coklu_secim_degisti)
         self.harita = ZoomableParselView(self.sahne)
         govde.addWidget(self.harita)
 
@@ -1550,6 +1550,10 @@ class KayitliParsellerHaritasi(QDialog):
         coklu_temizle = QPushButton("Çoklu seçimi temizle")
         coklu_temizle.clicked.connect(self.coklu_secimi_temizle)
         yan_ly.addWidget(coklu_temizle)
+        grup_yakin = QPushButton("Seçili parsel grubuna yaklaş")
+        grup_yakin.setToolTip("Seçtiğiniz tüm parselleri aynı anda harita ekranına sığdırır.")
+        grup_yakin.clicked.connect(self.coklu_secim_grubuna_yakinlas)
+        yan_ly.addWidget(grup_yakin)
         self.fen_butonlar = QVBoxLayout()
         self.fen_butonlar.setSpacing(5)
         yan_ly.addLayout(self.fen_butonlar)
@@ -1836,6 +1840,23 @@ class KayitliParsellerHaritasi(QDialog):
             self.coklu_secim_bilgi.setText(
                 f"{adet} parsel seçili. Birden fazla seçim için Ctrl + tıklama kullanın."
             )
+
+    def coklu_secim_degisti(self):
+        self.coklu_secim_sayaci()
+        self._komsulari_vurgula()
+
+    def coklu_secim_grubuna_yakinlas(self):
+        secililer = [x for x in self.sahne.selectedItems() if isinstance(x, KayitliParselSekli)]
+        if not secililer:
+            QMessageBox.information(self, "Çoklu seçim", "Önce Ctrl tuşuyla haritadan parsel seçin.")
+            return
+        alan = secililer[0].sceneBoundingRect()
+        for oge in secililer[1:]:
+            alan = alan.united(oge.sceneBoundingRect())
+        alan = alan.adjusted(-max(alan.width() * 0.12, 12), -max(alan.height() * 0.12, 12),
+                             max(alan.width() * 0.12, 12), max(alan.height() * 0.12, 12))
+        self.harita.fitInView(alan, Qt.AspectRatioMode.KeepAspectRatio)
+        self.harita.etiketleri_guncelle()
 
     def coklu_secim_ozetle(self):
         kayitlar = self.coklu_secim_kayitlari()
@@ -2217,9 +2238,10 @@ class KayitliParsellerHaritasi(QDialog):
             self.harita.etiketleri_guncelle()
 
     def _komsulari_vurgula(self):
-        """Seçili parseli mavi, aynı mahallede sınırları yakındaki parselleri sarı gösterir."""
+        """Çoklu seçilen parselleri belirgin mavi, tekli seçim komşularını sarı gösterir."""
         if not hasattr(self, "sekil_kayitlari"):
             return
+        secililer = {id(x) for x in self.sahne.selectedItems() if isinstance(x, KayitliParselSekli)}
         secili = self.secili_sekil
         hedef = secili.sceneBoundingRect() if secili else None
         if hedef and self.komsu_vurgula.isChecked():
@@ -2234,12 +2256,12 @@ class KayitliParsellerHaritasi(QDialog):
             zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
             if r.get("_hareket_parseli"):
                 zemin, kenar = "#E7E0F7", "#7555A5"
-            if sekil is secili:
+            if id(sekil) in secililer:
                 zemin, kenar = "#B9D9FF", "#075DB5"
             elif yakin_alan and katla(str(r.get("mahalle") or "")) == katla(str(secili.kayit.get("mahalle") or "")) and yakin_alan.intersects(sekil.sceneBoundingRect()):
                 zemin, kenar = "#FFF0A8", "#C28A00"
             sekil.setBrush(QBrush(QColor(zemin)))
-            sekil.setPen(QPen(QColor(kenar), 2 if sekil is secili else 1))
+            sekil.setPen(QPen(QColor(kenar), 2.8 if id(sekil) in secililer else 1))
 
     def parsel_secildi(self, r, oge=None):
         """Seçilen parsel için biçimlendirilmiş bilgi kartı ve ilişkili Fen kayıtlarını göster."""
