@@ -1314,6 +1314,8 @@ class KayitliParselSekli(QGraphicsPolygonItem):
             alan = self.boundingRect()
             self.yazi.setPos(alan.center().x() - yazi_rect.width() / 2,
                              alan.center().y() - yazi_rect.height() / 2)
+            # Etiketler harita yakınlaşıp uzaklaşırken ekran üzerinde sabit boyutta kalır.
+            self.yazi.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
             self.yazi.setZValue(2)
             self.yazi.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
@@ -1341,6 +1343,39 @@ class ZoomableParselView(QGraphicsView):
         yeni = self.transform().m11() * carpan
         if 0.035 <= yeni <= 45:
             self.scale(carpan, carpan)
+            self.etiketleri_guncelle()
+
+    def etiketleri_guncelle(self):
+        """Uzak görünümde etiketleri gizler; yakın görünümde üst üste binmeleri önler."""
+        sahne = self.scene()
+        if sahne is None:
+            return
+        etiketler = []
+        for oge in sahne.items():
+            if isinstance(oge, KayitliParselSekli) and hasattr(oge, "yazi"):
+                etiketler.append(oge)
+        olcek = abs(self.transform().m11())
+        if olcek < 0.42:
+            for sekil in etiketler:
+                sekil.yazi.setVisible(False)
+            return
+        # Seçili parselin etiketi öncelikli; kalanlarda büyük poligonlar önce değerlendirilir.
+        etiketler.sort(key=lambda s: (not s.isSelected(), -s.boundingRect().width() * s.boundingRect().height()))
+        kullanilan = []
+        gorunen = self.viewport().rect()
+        for sekil in etiketler:
+            yazi = sekil.yazi
+            merkez = self.mapFromScene(yazi.scenePos())
+            rect = yazi.boundingRect()
+            ekran_rect = QRectF(merkez.x(), merkez.y(), rect.width(), rect.height()).adjusted(-3, -2, 3, 2)
+            uygun = gorunen.intersects(ekran_rect.toRect()) and not any(ekran_rect.intersects(diger) for diger in kullanilan)
+            yazi.setVisible(uygun)
+            if uygun:
+                kullanilan.append(ekran_rect)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.etiketleri_guncelle()
 
     def wheelEvent(self, event):
         delta = event.angleDelta().y()
@@ -1955,6 +1990,7 @@ class KayitliParsellerHaritasi(QDialog):
             self.harita.resetTransform()
             self.harita.fitInView(self.sahne.itemsBoundingRect().adjusted(-20, -20, 20, 20),
                                   Qt.AspectRatioMode.KeepAspectRatio)
+            self.harita.etiketleri_guncelle()
 
     def _komsulari_vurgula(self):
         """Seçili parseli mavi, aynı mahallede sınırları yakındaki parselleri sarı gösterir."""
@@ -2108,6 +2144,7 @@ class KayitliParsellerHaritasi(QDialog):
         self.harita.fitInView(hedef, Qt.AspectRatioMode.KeepAspectRatio)
         self.harita.yakinlastir(1.35)
         self.harita.centerOn(rect.center())
+        self.harita.etiketleri_guncelle()
         self.parsel_secildi(r or oge.kayit, oge)
 
 
