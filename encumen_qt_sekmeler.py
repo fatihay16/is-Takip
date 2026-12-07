@@ -1031,39 +1031,56 @@ class FenSekmesi(QtWidgets.QWidget):
         baslik_satiri.addWidget(baslik)
         baslik_satiri.addWidget(alt)
         v.addLayout(baslik_satiri)
-        ust = QtWidgets.QHBoxLayout()
-        mahalle_etiket = QtWidgets.QLabel("Mahalle:")
+        filtre_karti = QtWidgets.QFrame()
+        filtre_karti.setObjectName("v3FenFiltreKarti")
+        ust = QtWidgets.QHBoxLayout(filtre_karti)
+        ust.setContentsMargins(12, 9, 12, 9)
+        ust.setSpacing(9)
+        mahalle_etiket = QtWidgets.QLabel("MAHALLE")
         mahalle_etiket.setObjectName("v3FenEtiket")
         ust.addWidget(mahalle_etiket)
         self.mah = app.AramaliComboSinif(lambda: None, 24)
         self.mah.setObjectName("v3FenMahalle")
         self.mah.addItems(ek.liste("mahalle"))
         self.mah.setEditText("")
-        ust.addWidget(self.mah)
+        ust.addWidget(self.mah, 2)
         self.ada, self.par = QtWidgets.QLineEdit(), QtWidgets.QLineEdit()
         self.ada.setObjectName("v3FenAda")
         self.par.setObjectName("v3FenParsel")
-        for ad, e in (("Ada:", self.ada), ("Parsel:", self.par)):
+        for ad, e in (("ADA", self.ada), ("PARSEL", self.par)):
             et = QtWidgets.QLabel(ad)
             et.setObjectName("v3FenEtiket")
             ust.addWidget(et)
-            e.setFixedWidth(90)
-            e.setMinimumHeight(34)
+            e.setFixedWidth(92)
+            e.setMinimumHeight(36)
             ust.addWidget(e)
         ust.addWidget(_dugme("Ara", self.ara, "vurgu"))
         ust.addWidget(_dugme("Temizle", self.temizle))
-        ust.addStretch(1)
-        v.addLayout(ust)
-        ey = QtWidgets.QHBoxLayout()
-        ey.addWidget(_dugme("Fen işlemi ekle...", self.ekle))
-        ey.addWidget(_dugme("Düzenle... (eski/yeni parsel)", self.duzenle))
-        ey.addWidget(_dugme("Hareket listesi (çift tık)", self.detay))
-        ey.addWidget(_dugme("Seçileni sil", self.sil))
-        ey.addWidget(_dugme("TKGM sonucuna dön", self.tkgm_donus))
-        ey.addStretch(1)
-        ey.addWidget(_dugme("Pasif Parseller (liste)", app.pasif_liste_ac))
-        ey.addWidget(_dugme("Kayıtlı Parseller Haritası", self.harita_ac, "vurgu"))
-        v.addLayout(ey)
+        v.addWidget(filtre_karti)
+        islem_karti = QtWidgets.QFrame()
+        islem_karti.setObjectName("v3FenIslemKarti")
+        ey = QtWidgets.QGridLayout(islem_karti)
+        ey.setContentsMargins(10, 9, 10, 9)
+        ey.setHorizontalSpacing(8)
+        ey.setVerticalSpacing(7)
+        fen_araclari = [
+            ("Fen işlemi ekle", self.ekle, 0, 0, True),
+            ("Düzenle · eski/yeni parsel", self.duzenle, 0, 1, False),
+            ("Hareket listesi", self.detay, 0, 2, False),
+            ("Seçileni sil", self.sil, 0, 3, False),
+            ("TKGM sonucuna dön", self.tkgm_donus, 1, 0, False),
+            ("Pasif Parseller", app.pasif_liste_ac, 1, 1, False),
+            ("Kayıtlı Parseller Haritası", self.harita_ac, 1, 2, True),
+        ]
+        for metin, komut, satir, sutun, vurgu in fen_araclari:
+            dugme = _dugme(metin, komut, "vurgu" if vurgu else None)
+            dugme.setMinimumHeight(35)
+            ey.addWidget(dugme, satir, sutun)
+        ey.setColumnStretch(0, 1)
+        ey.setColumnStretch(1, 1)
+        ey.setColumnStretch(2, 1)
+        ey.setColumnStretch(3, 1)
+        v.addWidget(islem_karti)
         bilgi = QtWidgets.QLabel("Eski ya da yeni parsel numarasını yazın; ikisinde de ararım. Adası olmayan parseller için ada 0 "
                                  "(boş bırakırsanız tüm adalarda aranır). Mahalle boşsa tüm mahalleler taranır. Kayıtlar Parsel Sorgu "
                                  "sonuçlarından otomatik oluşur; Düzenle ile eski/yeni parselleri elle düzeltebilirsiniz "
@@ -1087,6 +1104,17 @@ class FenSekmesi(QtWidgets.QWidget):
         self.tv.setMinimumHeight(180)
         self.tv.itemSelectionChanged.connect(self.grafik_ciz)
         self.tv.doubleClicked.connect(lambda _: self.detay())
+        sonuc_bar = QtWidgets.QHBoxLayout()
+        sonuc_etiket = QtWidgets.QLabel("BULUNAN FEN KAYITLARI")
+        sonuc_etiket.setObjectName("v3FenBolumEtiketi")
+        sonuc_bar.addWidget(sonuc_etiket)
+        self.sonuc_ara = QtWidgets.QLineEdit()
+        self.sonuc_ara.setObjectName("v3FenSonucArama")
+        self.sonuc_ara.setPlaceholderText("Sonuçlarda mahalle, işlem veya parsel ara...")
+        self.sonuc_ara.setClearButtonEnabled(True)
+        self.sonuc_ara.textChanged.connect(self.sonuclari_filtrele)
+        sonuc_bar.addWidget(self.sonuc_ara, 1)
+        v.addLayout(sonuc_bar)
         v.addWidget(self.tv, 1)
         self.say = QtWidgets.QLabel("")
         self.say.setObjectName("v3FenSayac")
@@ -1149,10 +1177,30 @@ class FenSekmesi(QtWidgets.QWidget):
                 elif r["rol"] == "yeni":
                     it.setForeground(QtGui.QBrush(renk("FEN_YENI")))
                 self.tv.setItem(n, c, it)
-        self.say.setText(f"{len(sonuc)} kayıt listeleniyor" if sonuc else "Gösterilecek kayıt bulunamadı")
         if sonuc:
             self.tv.selectRow(0)
+        self.sonuclari_filtrele()
         self.grafik_ciz()
+
+    def sonuclari_filtrele(self):
+        """Mevcut mahalle/ada/parsel sorgusunun sonuçlarını ikinci bir metin filtresiyle daralt."""
+        aranan = self.sonuc_ara.text().strip().casefold() if hasattr(self, "sonuc_ara") else ""
+        gorunen = 0
+        for satir in range(self.tv.rowCount()):
+            metin = " ".join(
+                self.tv.item(satir, sutun).text()
+                for sutun in range(self.tv.columnCount())
+                if self.tv.item(satir, sutun) is not None
+            ).casefold()
+            gizle = bool(aranan and aranan not in metin)
+            self.tv.setRowHidden(satir, gizle)
+            if not gizle:
+                gorunen += 1
+        toplam = self.tv.rowCount()
+        self.say.setText(
+            f"{gorunen} / {toplam} kayıt gösteriliyor" if aranan
+            else (f"{toplam} kayıt listeleniyor" if toplam else "Gösterilecek kayıt bulunamadı")
+        )
 
     def grafik_ciz(self):
         r = self.secili()
