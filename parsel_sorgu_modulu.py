@@ -1286,6 +1286,31 @@ class ParselHaritaAlani(QWidget):
 
 
 
+
+class ParselDurumSatirDelegate(QStyledItemDelegate):
+    """Parsel hareket tablosunda zemin rengini Qt stilinden bağımsız çizer."""
+    def paint(self, painter, option, index):
+        renk = index.data(Qt.ItemDataRole.UserRole)
+        if not renk:
+            super().paint(painter, option, index)
+            return
+        painter.save()
+        rect = option.rect
+        painter.fillRect(rect, QColor(str(renk)))
+        secili = bool(option.state & QStyle.StateFlag.State_Selected)
+        if secili:
+            painter.setPen(QPen(QColor("#2878C8"), 2))
+            painter.drawRect(rect.adjusted(1, 1, -2, -2))
+        yazi = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        on_plan = index.data(Qt.ItemDataRole.ForegroundRole)
+        painter.setPen(on_plan.color() if isinstance(on_plan, QBrush) else QColor("#203020"))
+        painter.setFont(option.font)
+        hizalama = index.data(Qt.ItemDataRole.TextAlignmentRole)
+        hizalama = Qt.AlignmentFlag(hizalama) if hizalama is not None else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        painter.drawText(rect.adjusted(7, 4, -7, -4), hizalama | Qt.TextFlag.TextWordWrap, str(yazi))
+        painter.restore()
+
+
 class GrafikAlani(QWidget):
     def __init__(self, detay):
         super().__init__()
@@ -1532,7 +1557,8 @@ class Detay(QDialog):
         tablo.setWordWrap(True)
         tablo.setSortingEnabled(False)
         tablo.setShowGrid(False)
-        tablo.setStyleSheet("QTableWidget::item { padding: 7px 6px; }")
+        tablo.setItemDelegate(ParselDurumSatirDelegate(tablo))
+        tablo.setStyleSheet("QTableWidget { background: transparent; } QTableWidget::item { padding: 7px 6px; border: none; }")
         koyu = QColor(self.pal.get("cv_bg", "#FFFFFF")).lightness() < 115
         # Zaman çizelgesindeki belirgin kart renklerine yakın, tüm satıra uygulanan güçlü tonlar.
         renkler = {
