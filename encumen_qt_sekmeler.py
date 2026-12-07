@@ -926,37 +926,43 @@ class FenSekmesi(QtWidgets.QWidget):
         self.app.zincir_detay(dict(r, durum="Pasif", parsel_no=""))
 
     def harita_fen_kaydini_ac(self, work_id=None, fen_id=None, mahalle=""):
-        """Haritadaki Fen kaydını Fen Klasörü listesinde bulup seçer."""
+        """Haritadaki Fen işini Fen Klasörü'nde bulur ve mevcut detay penceresini açar."""
         try:
             mah = str(mahalle or "").strip()
             self.mah.setEditText(mah)
             self.ada.clear()
             self.par.clear()
             self.ara()
-            hedef = None
-            for satir, kayit in self.kayit.items():
-                if work_id not in (None, "") and str(kayit.get("work_id") or "") == str(work_id):
-                    hedef = satir
-                    break
-                if hedef is None and fen_id not in (None, "") and str(kayit.get("id") or "") == str(fen_id):
-                    hedef = satir
-            if hedef is None and (work_id not in (None, "") or fen_id not in (None, "")):
-                # Mahalle filtresi boş sonuç verdiyse tüm mahallelerde son bir eşleşme ara.
+
+            def eslesen_satir():
+                # Önce tam Fen kayıt kimliğini ara; aynı iş numarasındaki diğer parsel
+                # satırlarının yanlışlıkla açılmasını önle.
+                if fen_id not in (None, ""):
+                    for satir, kayit in self.kayit.items():
+                        if str(kayit.get("id") or "") == str(fen_id):
+                            return satir
+                if work_id not in (None, ""):
+                    for satir, kayit in self.kayit.items():
+                        if str(kayit.get("work_id") or "") == str(work_id):
+                            return satir
+                return None
+
+            hedef = eslesen_satir()
+            if hedef is None:
+                # Mahalle filtresinde bulunamadıysa tüm mahallelerde tekrar ara.
                 self.mah.setEditText("")
                 self.ara()
-                for satir, kayit in self.kayit.items():
-                    if work_id not in (None, "") and str(kayit.get("work_id") or "") == str(work_id):
-                        hedef = satir
-                        break
-                    if hedef is None and fen_id not in (None, "") and str(kayit.get("id") or "") == str(fen_id):
-                        hedef = satir
+                hedef = eslesen_satir()
+
             if hedef is None:
                 self.app.bilgi("Fen Klasörü", "İlgili Fen kaydı listede bulunamadı. Kayıt silinmiş veya filtre dışında olabilir.")
                 return
+
             self.tv.selectRow(hedef)
             item = self.tv.item(hedef, 0)
             if item:
                 self.tv.scrollToItem(item, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
+
             # Fen sekmesini içeren üst sekme penceresini öne getir.
             ust = self.parentWidget()
             while ust is not None:
@@ -965,6 +971,9 @@ class FenSekmesi(QtWidgets.QWidget):
                     break
                 ust = ust.parentWidget()
             self.tv.setFocus()
+
+            # Seçili kaydı, Fen Klasörü'nde kullanılan mevcut hareket/detay penceresiyle aç.
+            self.detay()
         except Exception as ex:
             self.app.hata("Fen kaydı açılamadı", str(ex))
 
