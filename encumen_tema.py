@@ -342,6 +342,11 @@ QHeaderView::section {{ background:{t['BASLIK']}; color:{t['SOLUK']}; padding:10
 QHeaderView::section:hover {{ background:{t['BHOV']}; }}
 QTableCornerButton::section {{ background:{t['BASLIK']}; border:none; }}
 QTextEdit#detay {{ background:{t['KART']}; border:1px solid {t['KENAR']}; border-radius:10px; }}
+QTextEdit#v3KayitDetayPanel {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:12px;
+    padding:3px;
+}}
 
 /* ---- V3 özel pencere yüzeyleri */
 QDialog#v3TakvimDialog, QDialog#v3ZincirDetayDialog, QDialog#v3FenIslemDialog,
