@@ -1554,11 +1554,29 @@ class Detay(QDialog):
             devam = json.loads(self.row.get("devam_parseller") or "[]")
         except (TypeError, ValueError):
             devam = []
+        def baglanti_metni(p):
+            tur = str(p.get("islem_turu") or "").strip()
+            if tur:
+                return f"{tur} sonrası zincir kaydı"
+            sebep = str(p.get("pasif_mesaj") or "").strip()
+            if sebep:
+                _, bulunan_tur = islem_ayikla_genis(sebep)
+                if bulunan_tur:
+                    return f"{bulunan_tur} sonrası zincir kaydı"
+            return "TKGM alt parsel kaydı"
+
         satirlar = [((p.get("ada"), p.get("parsel"), p.get("durum"), p.get("alan"), p.get("nitelik"),
-                      p.get("islem_turu") or "-", p.get("islem_tarihi") or "-"), p.get("durum") == "Pasif") for p in devam]
+                      baglanti_metni(p), p.get("islem_tarihi") or "-",
+                      p.get("islem_turu") or "-"), p.get("durum") == "Pasif") for p in devam]
         ly = QVBoxLayout(self.devam_tab)
-        ly.addWidget(_tablo_yap(["Ada", "Parsel", "Durum", "Alan (m²)", "Nitelik", "İşlem Türü", "İşlem Tarihi"],
-                                [70, 80, 80, 110, 190, 140, 100], satirlar, self.pal["pasif_satir_fg"]))
+        aciklama = QLabel("Aşağıdaki kayıtlar TKGM'nin parsel hareket zincirinde bildirdiği alt parsellerdir. "
+                          "Servis doğrudan üst-alt parsel eşleşmesini vermiyorsa kesin ebeveyn bağlantısı iddia edilmez.")
+        aciklama.setWordWrap(True)
+        aciklama.setStyleSheet(f"color:{self.pal['cv_yazi']};padding:8px 10px;")
+        ly.addWidget(aciklama)
+        ly.addWidget(_tablo_yap(["Ada", "Parsel", "Durum", "Alan (m²)", "Nitelik", "Bağlantı Bilgisi",
+                                "İşlem Tarihi", "İşlem Türü"],
+                                [65, 75, 75, 95, 160, 170, 95, 120], satirlar, self.pal["pasif_satir_fg"]))
         if not devam:
             ly.addWidget(QLabel("Parsel hareket zinciri bilgisi bulunamadı."), 0, Qt.AlignmentFlag.AlignHCenter)
 
