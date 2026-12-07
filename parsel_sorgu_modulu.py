@@ -1352,7 +1352,7 @@ class Detay(QDialog):
                     continue
                 adaylar = [deger]
                 if alan in ("aciklama", "pasif_mesaj", "islem_turu"):
-                    eslesme = re.search(r"(?<!\\d)(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})(?!\\d)", deger)
+                    eslesme = re.search(r"(?<!\d)(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})(?!\d)", deger)
                     if eslesme:
                         adaylar.insert(0, eslesme.group(1))
                 for aday in adaylar:
