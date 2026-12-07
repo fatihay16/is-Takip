@@ -1776,6 +1776,7 @@ class App(QMainWindow):
         self.sayac_etiket.setStyleSheet("color:#18334d;font-weight:bold;" if (not self.koyu and not self.tk) else "font-weight:bold;")
         alt_bar.addSpacing(14)
         alt_bar.addWidget(self.sayac_etiket)
+        alt_bar.addWidget(self.btn("Seçilileri kopyala", self.secili_satirlari_kopyala))
         alt_bar.addWidget(self.btn("Seçili satırları sorgula", lambda: self.start_queries(secili=True)))
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
@@ -2250,6 +2251,27 @@ class App(QMainWindow):
         no = parsel_kimligi(row.get("ada"), row.get("parsel"))
         metin = f"{row.get('il','')} / {row.get('ilce','')} / {row.get('mahalle','')} / {no}"
         QGuiApplication.clipboard().setText(metin)
+
+    def secili_satirlari_kopyala(self):
+        """Seçili parselleri Excel'e doğrudan yapıştırılabilecek sekme ayrımlı biçimde panoya alır."""
+        sec = self.secili_indeksler()
+        if not sec:
+            bilgi(self, "Bilgi", "Önce tablodan bir veya daha fazla parsel seçin.")
+            return
+        basliklar = ["İl", "İlçe", "Mahalle", "Ada", "Parsel", "Durum", "Alan (m²)",
+                     "Nitelik", "İşlem Türü", "İşlem Tarihi", "Yeni Parseller", "Son Kontrol"]
+        satirlar = ["\\t".join(basliklar)]
+        for i in sec:
+            if i < 0 or i >= len(self.rows):
+                continue
+            r = self.rows[i]
+            degerler = [r.get("il"), r.get("ilce"), r.get("mahalle"), r.get("ada"), r.get("parsel"),
+                        r.get("status"), r.get("alan"), r.get("nitelik"), r.get("islem_turu"),
+                        r.get("islem_tarihi"), (r.get("yeni_parseller") or "").replace("; ", ", "),
+                        son_kontrol_bicim(r.get("updated"))]
+            satirlar.append("\\t".join(str(v or "").replace("\\t", " ").replace("\\r", " ").replace("\\n", " ") for v in degerler))
+        QGuiApplication.clipboard().setText("\\n".join(satirlar))
+        self.status.setText(f"{len(satirlar)-1} parsel panoya kopyalandı. Excel'e yapıştırabilirsiniz.")
 
     def detay_ac(self):
         sec = self.secili_indeksler()
