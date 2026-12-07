@@ -595,8 +595,17 @@ def hareket_sablonu_yap(url, row):
 def son_kontrol(r):
     try:
         return datetime.fromisoformat(r.get("updated") or "")
-    except ValueError:
+    except (TypeError, ValueError):
         return datetime.min
+
+
+def son_kontrol_bicim(deger):
+    """Son kontrol bilgisini gg/aa/yyyy SS:DD biçiminde gösterir."""
+    try:
+        dt = datetime.fromisoformat(str(deger or "").replace("Z", "+00:00"))
+        return dt.strftime("%d/%m/%Y %H:%M")
+    except (TypeError, ValueError):
+        return str(deger or "")
 
 
 # ------------------------------------------------------------------ arayüz
@@ -1639,6 +1648,7 @@ class App(QMainWindow):
             else:
                 w = Metin()
             self.vars[key] = w
+            w.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             izgara.addWidget(w, 1, i)
             izgara.setColumnStretch(i, 1)
         izgara.addWidget(self.vurgu(self.btn("Listeye ekle", self.add_manual)), 1, 5)
@@ -1660,6 +1670,7 @@ class App(QMainWindow):
         self.tree.setWordWrap(False)
         bs = self.tree.horizontalHeader()
         bs.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        bs.setStretchLastSection(False)
         for j, w in enumerate(ParselModel.GENISLIK):
             self.tree.setColumnWidth(j, w)
         if _et:
@@ -1689,6 +1700,20 @@ class App(QMainWindow):
         alt_bar.addWidget(self.btn("Seçili satırları sorgula", lambda: self.start_queries(secili=True)))
         alt_bar.addWidget(self.vurgu(self.btn("Bekleyenleri sorgula", self.start_queries)))
         ana.addLayout(alt_bar)
+        QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
+
+    def _tablo_genisliklerini_ayarla(self):
+        """Tablo sütunlarını pencerenin güncel genişliğine orantılı biçimde yay."""
+        if not hasattr(self, "tree") or self.tree.viewport().width() <= 0:
+            return
+        toplam = sum(ParselModel.GENISLIK)
+        oran = max(0.75, self.tree.viewport().width() / toplam)
+        for j, taban in enumerate(ParselModel.GENISLIK):
+            self.tree.setColumnWidth(j, max(48, int(taban * oran)))
+
+    def resizeEvent(self, olay):
+        super().resizeEvent(olay)
+        self._tablo_genisliklerini_ayarla()
 
     @staticmethod
     def vurgu(b):
@@ -2002,7 +2027,7 @@ class App(QMainWindow):
                 continue
             st = r.get("status") or "Bekliyor"
             islem = f"{r.get('islem_turu') or ''} {r.get('islem_tarihi') or ''}".strip()
-            kontrol = (r.get("updated") or "")[:16].replace("T", " ")
+            kontrol = son_kontrol_bicim(r.get("updated"))
             satirlar.append((i, st, [
                 r.get("il", ""), r.get("ilce", ""), r.get("mahalle", ""), r.get("ada", ""), r.get("parsel", ""),
                 ", ".join(f"#{k}" for k in self.baglar.get(satir_anahtari(r), [])), st,
@@ -2223,7 +2248,7 @@ class App(QMainWindow):
         for r in self.gorunen_satirlar():
             ws.append([r.get("il"), r.get("ilce"), r.get("mahalle"), r.get("ada"), r.get("parsel"), r.get("status"), r.get("alan"),
                        r.get("nitelik"), r.get("pasif_mesaj"), r.get("islem_turu"), r.get("islem_tarihi"),
-                       (r.get("yeni_parseller") or "").replace("; ", ", "), (r.get("updated") or "").replace("T", " "),
+                       (r.get("yeni_parseller") or "").replace("; ", ", "), son_kontrol_bicim(r.get("updated")),
                        r.get("detail"), r.get("koordinatlar")])
         for c in ws[1]:
             c.font = Font(bold=True, color="FFFFFF")
