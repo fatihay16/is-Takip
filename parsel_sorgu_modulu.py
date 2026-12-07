@@ -13,11 +13,11 @@ from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
 from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer)
-from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction, QImage, QPdfWriter, QPageSize, QPageLayout
+from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction, QImage, QPixmap, QPdfWriter, QPageSize, QPageLayout
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem, QGraphicsSimpleTextItem)
+                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem, QGraphicsSimpleTextItem, QGraphicsPixmapItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1351,6 +1351,30 @@ class ZoomableParselView(QGraphicsView):
             super().wheelEvent(event)
 
 
+class OSMKaroYukleyici(QThread):
+    tamamlandi = Signal(object, int)
+    def __init__(self, karolar, onbellek, nesil, parent=None):
+        super().__init__(parent)
+        self.karolar, self.onbellek, self.nesil = list(karolar), dict(onbellek or {}), nesil
+    def run(self):
+        sonuc = {}
+        oturum = requests.Session()
+        oturum.headers.update({"User-Agent": "IsTakipParselHaritasi/1.0 (OpenStreetMap tile viewer)"})
+        for z, x, y in self.karolar:
+            anahtar = (z, x, y)
+            if anahtar in self.onbellek:
+                sonuc[anahtar] = self.onbellek[anahtar]
+                continue
+            try:
+                cevap = oturum.get("https://tile.openstreetmap.org/{}/{}/{}.png".format(z, x, y), timeout=8)
+                cevap.raise_for_status()
+                if cevap.headers.get("Content-Type", "").lower().startswith("image/"):
+                    sonuc[anahtar] = cevap.content
+            except Exception:
+                continue
+        self.tamamlandi.emit(sonuc, self.nesil)
+
+
 class KayitliParsellerHaritasi(QDialog):
     """Yerel TKGM geometrilerini mahalle ve Fen işi katmanlarıyla gösterir; ağ isteği yapmaz."""
     DURUM_RENK = {
@@ -1369,6 +1393,10 @@ class KayitliParsellerHaritasi(QDialog):
         self.kayitlar = []
         self.gosterilen = []
         self.fen_kayitlari = list(fen_kayitlari or [])
+        self.osm_onbellek = {}
+        self._osm_nesil = 0
+        self._osm_thread = None
+        self._harita_projeksiyonu = None
         self._verileri_oku()
 
         ana = QVBoxLayout(self)
@@ -1408,6 +1436,10 @@ class KayitliParsellerHaritasi(QDialog):
         self.katman_pasif = QCheckBox("Pasif parseller")
         self.katman_hareket = QCheckBox("Hareket zinciri parselleri")
         self.katman_diger = QCheckBox("Diğer / belirsiz")
+        self.osm_altlik = QCheckBox("Yol haritası altlığını göster")
+        self.osm_altlik.setToolTip("OpenStreetMap yol ve yerleşim altlığını internet üzerinden yükler.")
+        self.osm_altlik.toggled.connect(self._ciz)
+        sol_ly.addWidget(self.osm_altlik)
         for cb in (self.katman_aktif, self.katman_pasif, self.katman_hareket, self.katman_diger):
             cb.setChecked(True)
             cb.toggled.connect(self.filtrele)
@@ -1674,6 +1706,7 @@ class KayitliParsellerHaritasi(QDialog):
         xcarpan = max(math.cos(math.radians(orta_lat)), 0.15)
         genislik, yukseklik = 1200.0, 850.0
         olcek = min(genislik / (dx * xcarpan), yukseklik / dy)
+        self._harita_projeksiyonu = (minx, maxx, miny, maxy, xcarpan, olcek)
         merkezler, hedefler = {}, []
         for item in self.gosterilen:
             r = item["kayit"]
@@ -1711,6 +1744,8 @@ class KayitliParsellerHaritasi(QDialog):
                     QPointF(bitis.x()-uzunluk*math.cos(aci+0.55), bitis.y()-uzunluk*math.sin(aci+0.55))])
                 ok = self.sahne.addPolygon(uc, QPen(QColor("#7046A8"), 1), QBrush(QColor("#7046A8")))
                 ok.setZValue(-1)
+        if self.osm_altlik.isChecked():
+            self._osm_altlik_yukle()
         self._harita_isaretleri_ekle(olcek, orta_lat)
         # Harita başlığı ve lejantı: PNG/PDF çıktısında da görünür.
         katman = self.katman_listesi.currentItem().text() if self.katman_listesi.currentItem() else "Tüm katmanlar"
@@ -1751,6 +1786,65 @@ class KayitliParsellerHaritasi(QDialog):
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel • Fare tekerleğiyle yakınlaşın")
+
+    def _osm_altlik_yukle(self):
+        if not self._harita_projeksiyonu or (self._osm_thread is not None and self._osm_thread.isRunning()):
+            return
+        minx, maxx, miny, maxy, _xc, _olcek = self._harita_projeksiyonu
+        minx, maxx = max(-180.0, minx), min(180.0, maxx)
+        miny, maxy = max(-85.0, miny), min(85.0, maxy)
+        if maxx <= minx or maxy <= miny:
+            return
+        def tx(lon, z): return (lon + 180.0) / 360.0 * (2 ** z)
+        def ty(lat, z):
+            lat = max(-85.05112878, min(85.05112878, lat))
+            return (1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * (2 ** z)
+        zoom = 16
+        while zoom > 10:
+            x0, x1 = int(math.floor(tx(minx, zoom))), int(math.floor(tx(maxx, zoom)))
+            y0, y1 = int(math.floor(ty(maxy, zoom))), int(math.floor(ty(miny, zoom)))
+            if (x1-x0+1) * (y1-y0+1) <= 64: break
+            zoom -= 1
+        karolar = [(zoom, x, y) for x in range(x0, x1+1) for y in range(y0, y1+1) if 0 <= y < 2 ** zoom]
+        if not karolar: return
+        self._osm_nesil += 1
+        self.osm_bilgi = self.sahne.addText("OpenStreetMap yol altlığı yükleniyor…")
+        self.osm_bilgi.setDefaultTextColor(QColor("#334B5E"))
+        self.osm_bilgi.setPos(35, 90)
+        self.osm_bilgi.setZValue(30)
+        self._osm_thread = OSMKaroYukleyici(karolar, self.osm_onbellek, self._osm_nesil, self)
+        self._osm_thread.tamamlandi.connect(self._osm_karo_sonuc)
+        self._osm_thread.start()
+
+    def _osm_karo_sonuc(self, sonuc, nesil):
+        if nesil != self._osm_nesil or not self.osm_altlik.isChecked(): return
+        self.osm_onbellek.update(sonuc)
+        if hasattr(self, "osm_bilgi") and self.osm_bilgi.scene() is self.sahne:
+            self.sahne.removeItem(self.osm_bilgi)
+        if not self._harita_projeksiyonu: return
+        zoom = next((k[0] for k in sonuc), next((k[0] for k in self.osm_onbellek), None))
+        if zoom is None:
+            aviso = self.sahne.addText("Yol altlığı yüklenemedi. İnternet bağlantısını kontrol edin.")
+            aviso.setDefaultTextColor(QColor("#A33A32")); aviso.setPos(35, 90); aviso.setZValue(30)
+            return
+        minx, maxx, miny, maxy, xcarpan, olcek = self._harita_projeksiyonu
+        def lon(x): return x / (2 ** zoom) * 360.0 - 180.0
+        def lat(y):
+            n = math.pi - 2.0 * math.pi * y / (2 ** zoom)
+            return math.degrees(math.atan(math.sinh(n)))
+        for (z, x, y), veri in sonuc.items():
+            if z != zoom: continue
+            img = QImage()
+            if not img.loadFromData(veri): continue
+            sol, sag = (lon(x)-minx)*xcarpan*olcek, (lon(x+1)-minx)*xcarpan*olcek
+            ust, alt = (maxy-lat(y))*olcek, (maxy-lat(y+1))*olcek
+            pix = QPixmap.fromImage(img).scaled(max(1, int(abs(sag-sol))), max(1, int(abs(alt-ust))), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            item = self.sahne.addPixmap(pix); item.setPos(min(sol,sag), min(ust,alt)); item.setZValue(-100)
+        for item in getattr(self, "sekil_kayitlari", []): item.setZValue(1)
+        kaynak = self.sahne.addText("© OpenStreetMap contributors")
+        kaynak.setFont(QFont("Segoe UI", 7)); kaynak.setDefaultTextColor(QColor("#334B5E"))
+        kaynak.setPos(900, 835); kaynak.setZValue(30)
+        self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35,-35,35,35))
 
     def _harita_isaretleri_ekle(self, olcek, orta_lat):
         """Yaklaşık metre ölçeği ve kuzey oku; çizimle birlikte dışa aktarılır."""
