@@ -136,3 +136,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Tarih bulunmayan kayıtlar yine listenin sonuna alınır; tarih uydurulmaz.
 - Yalnızca görüntüleme/sıralama davranışı değişti; veritabanı ve TKGM istek akışı etkilenmez.
 - Kod GitHub V2 dalına işlendi. Gerçek TKGM kayıtlarıyla Windows/PySide6 görsel testi bu oturumda yapılamadı.
+
+
+## V2 on beşinci paket — Zaman çizelgesinde hareket geçmişini koruma
+
+- Zaman çizelgesi artık özet görünümündeki gibi aynı parsel numarası için tek bir son hareket kaydına indirgenmiyor; farklı açıklama/durum kayıtlarını da koruyor.
+- Alt parsellerin TKGM verisindeki işlem tarihi, işlem türü ve açıklaması hareket kaydıyla birleştirilirken kaybolmuyor.
+- Aynı parsel, durum ve açıklamaya sahip yinelenen kayıtlar tekilleştiriliyor.
+- Mevcut özet/hareket tablosu birleştirme mantığı korunuyor; düzenleme yalnızca zaman çizelgesi verisini ve alt parsel hareket alanlarının korunmasını etkiliyor.
+- Windows üzerinde gerçek TKGM verisiyle çalışma testi henüz yapılmadı.
