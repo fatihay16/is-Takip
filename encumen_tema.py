@@ -630,6 +630,38 @@ QTableWidget#v3ZincirHareketTablosu {{
     border-radius:10px; alternate-background-color:{t['BASLIK']};
 }}
 
+/* ---- V3 kayıt filtreleri ve durum lejantı */
+QWidget#v3KayitFiltreCubugu QCheckBox,
+QWidget#v3KayitTarihFiltreleri QCheckBox {{
+    color:{t['METIN']}; spacing:7px; padding:3px 2px;
+    font-weight:600;
+}}
+QWidget#v3KayitFiltreCubugu QCheckBox:hover,
+QWidget#v3KayitTarihFiltreleri QCheckBox:hover {{
+    color:{t['VURGU_K']};
+}}
+QSpinBox#v3GecikmeEsigi {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:7px;
+    padding:5px 8px; min-width:58px;
+}}
+QSpinBox#v3GecikmeEsigi:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QFrame#v3KayitLejant {{
+    background:{t['BASLIK']}; border:1px solid {t['KENAR']};
+    border-radius:9px;
+}}
+QLabel#v3KayitLejantBaslik {{
+    color:{t['VURGU_K']}; font-weight:700; padding:2px 5px;
+}}
+QLabel#v3KayitDurumSatiri {{
+    color:{t['SOLUK']}; padding:4px 2px; font-weight:600;
+}}
+QLabel#v3KayitDosyaLejant {{
+    color:{t['SOLUK']}; padding-left:10px;
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
