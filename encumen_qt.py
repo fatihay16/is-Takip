@@ -1793,7 +1793,80 @@ class AnaPencere(QtWidgets.QMainWindow):
         return sek.takvim_sec(ust, metin)
 
     def zincir_detay(self, k):
-        """Parsel hareket listesi penceresi (Özet / Tablo / Grafik)."""
+        """Fen ve Pasif Parseller ekranlarından kayıtlı TKGM detaylarını açar."""
+        # Fen kaydı zincir özetini tutar; geometri ve ham parsel yanıtı parsel_kayitlari.db'dedir.
+        # Aynı kayıt bulunduğunda Parsel Sorgu'nun tam detay penceresini kullan (Özet/Harita/Hareketler/Grafik).
+        try:
+            import sqlite3
+            import parsel_sorgu_modulu as ps
+
+            z = ek.zincir_coz(k.get("zincir"))
+            kok_no = (z or {}).get("kok", {}).get("no") or k.get("parsel_no") or ""
+            adaylar = []
+            for a, p in (k.get("eski") or []):
+                adaylar.append(ps.parsel_kimligi(a, p))
+            if kok_no and kok_no not in adaylar:
+                adaylar.insert(0, kok_no)
+
+            satir = None
+            if os.path.exists(str(ps.DB_PATH)):
+                con = sqlite3.connect(str(ps.DB_PATH), timeout=8)
+                con.row_factory = sqlite3.Row
+                try:
+                    bulunanlar = []
+                    if k.get("work_id"):
+                        try:
+                            bulunanlar = con.execute(
+                                "SELECT DISTINCT p.* FROM parcels p "
+                                "JOIN is_parsel_bag b ON p.il=b.il AND p.ilce=b.ilce AND "
+                                "p.mahalle=b.mahalle AND p.ada=b.ada AND p.parsel=b.parsel "
+                                "WHERE b.work_id=? ORDER BY p.updated DESC",
+                                (k["work_id"],)
+                            ).fetchall()
+                        except sqlite3.Error:
+                            bulunanlar = []
+                    if not bulunanlar and kok_no:
+                        if "/" in str(kok_no):
+                            ada, parsel = str(kok_no).split("/", 1)
+                        else:
+                            ada, parsel = "0", str(kok_no)
+                        bulunanlar = con.execute(
+                            "SELECT * FROM parcels WHERE ada=? AND parsel=? "
+                            "AND (mahalle=? OR tkgm_mahalle=?) ORDER BY updated DESC",
+                            (ada, parsel, k.get("mahalle") or "", k.get("mahalle") or "")
+                        ).fetchall()
+                    if not bulunanlar and adaylar:
+                        for no in adaylar:
+                            if "/" in str(no):
+                                ada, parsel = str(no).split("/", 1)
+                            else:
+                                ada, parsel = "0", str(no)
+                            bulunanlar = con.execute(
+                                "SELECT * FROM parcels WHERE ada=? AND parsel=? "
+                                "AND (mahalle=? OR tkgm_mahalle=?) ORDER BY updated DESC",
+                                (ada, parsel, k.get("mahalle") or "", k.get("mahalle") or "")
+                            ).fetchall()
+                            if bulunanlar:
+                                break
+                    if bulunanlar:
+                        if kok_no:
+                            satir = next((dict(x) for x in bulunanlar
+                                          if ps.parsel_kimligi(x["ada"], x["parsel"]) == kok_no), None)
+                        if satir is None:
+                            satir = dict(bulunanlar[0])
+                finally:
+                    con.close()
+
+            if satir:
+                ilgili = [ps.parsel_kimligi(a, p) for a, p in (k.get("eski") or [])]
+                ps.Detay(self, satir, ilgili=ilgili).exec()
+                return
+        except Exception as ex:
+            # Tam TKGM kaydı yoksa veya eski bir Fen girdisiyse mevcut Fen detayını açmaya devam et.
+            try:
+                self.bildir(f"TKGM harita verisi bulunamadı; kayıtlı Fen detayları açılıyor ({ex})", 5000)
+            except Exception:
+                pass
         sek.ZincirDetay(self, k).exec()
 
     def sec_idler(self, idler):
