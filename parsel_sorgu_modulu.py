@@ -3905,6 +3905,12 @@ class App(QMainWindow):
             QPushButton { min-height:30px; padding:4px 11px; border-radius:7px; }
         """
         self.setStyleSheet(self.styleSheet() + v3_qss)
+        # V3: tema/QSS uygulanmasından sonra da klasik çoklu satır seçimi açık kalsın.
+        # Ctrl: tek tek ekle/çıkar, Shift: aralık seçimi, fareyle sürükleme: arka arkaya satırlar.
+        self.tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.tree.setDragEnabled(False)
+        self.tree.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
 
     def sutun_menusu_ac(self, konum):
@@ -3960,10 +3966,22 @@ class App(QMainWindow):
         return b
 
     def secili_indeksler(self):
+        """Tablodaki çoklu satır seçimini, sıralama/tema farklarından bağımsız oku."""
         sm = self.tree.selectionModel()
         if sm is None:
             return []
-        return sorted(ix.data(Qt.ItemDataRole.UserRole) for ix in sm.selectedRows())
+        secilen = set()
+        # SelectRows normalde selectedRows() döndürür. selectedIndexes() yedeği,
+        # Qt'nin bazı tema/model kombinasyonlarında satır indeksi boş döndüğü
+        # durumlarda Ctrl/Shift/sürükleme ile seçilen satırları kaybetmemeyi sağlar.
+        indeksler = sm.selectedRows()
+        if not indeksler:
+            indeksler = sm.selectedIndexes()
+        for ix in indeksler:
+            deger = ix.data(Qt.ItemDataRole.UserRole)
+            if isinstance(deger, int):
+                secilen.add(deger)
+        return sorted(secilen)
 
     def closeEvent(self, olay):
         self._kapaniyor = True
