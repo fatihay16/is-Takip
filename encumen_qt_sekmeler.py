@@ -176,6 +176,8 @@ class Takvim(QtWidgets.QDialog):
     def __init__(self, parent, deger="", ayrac="."):
         super().__init__(parent)
         self.setWindowTitle("Tarih Seç")
+        self.setObjectName("v3TakvimDialog")
+        self.setMinimumSize(330, 330)
         self.setModal(True)
         self.ayrac, self.sonuc = ayrac, None
         self.bugun = datetime.date.today()
@@ -186,10 +188,15 @@ class Takvim(QtWidgets.QDialog):
             self.yil, self.ay, self.secili = self.bugun.year, self.bugun.month, None
         self.mod, self.yil_bas = "gun", self.yil - 5
         v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(16, 14, 16, 14)
+        v.setSpacing(12)
         h = QtWidgets.QHBoxLayout()
+        h.setSpacing(6)
         self.dugme = []
         for i in range(5):
             b = QtWidgets.QPushButton()
+            b.setObjectName("v3TakvimGezinme")
+            b.setMinimumHeight(34)
             b.setAutoDefault(False)
             b.clicked.connect(lambda _=False, i=i: self._tikla(i))
             self.dugme.append(b)
@@ -198,12 +205,15 @@ class Takvim(QtWidgets.QDialog):
                 b.setFixedWidth(38)
         v.addLayout(h)
         self.alan = TakvimAlan(self)
+        self.alan.setObjectName("v3TakvimAlan")
         v.addWidget(self.alan, alignment=Qt.AlignmentFlag.AlignHCenter)
         alt = QtWidgets.QHBoxLayout()
         alt.addStretch(1)
         for ad, f in (("Bugün", lambda: self.sec(self.bugun.day, self.bugun.month, self.bugun.year)),
                       ("Temizle", self._temizle), ("İptal", self.reject)):
-            alt.addWidget(_dugme(ad, f))
+            b = _dugme(ad, f)
+            b.setMinimumHeight(34)
+            alt.addWidget(b)
         alt.addStretch(1)
         v.addLayout(alt)
         self.ciz()
@@ -663,6 +673,8 @@ class ZincirDetay(QtWidgets.QDialog):
         basl = [("Parsel", 110), ("Durum", 80), ("Alan (m²)", 90), ("Nitelik", 110), ("İşlem türü", 130), ("İşlem tarihi", 100),
                 ("Açıklama", 260)]
         t = QtWidgets.QTableWidget(0, len(basl))
+        t.setObjectName("v3ZincirHareketTablosu")
+        t.setAlternatingRowColors(True)
         t.setHorizontalHeaderLabels([a for a, _ in basl])
         for i, (_, w) in enumerate(basl):
             t.setColumnWidth(i, w)
@@ -670,7 +682,9 @@ class ZincirDetay(QtWidgets.QDialog):
         t.verticalHeader().setVisible(False)
         t.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         t.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        t.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
         t.setShowGrid(False)
+        t.setWordWrap(True)
 
         def ekle(vals, soluk=False):
             n = t.rowCount()
