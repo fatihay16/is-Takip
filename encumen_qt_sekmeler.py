@@ -432,6 +432,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
             ("toplam", "TOPLAM IS", "mavi"),
             ("aktif", "AKTIF IS", "mor"),
             ("tescil", "TESCILLENDI", "yesil"),
+            ("bekleyen", "TESCIL BEKLEYEN", "turuncu"),
             ("tahsilat", "TAHSIL EDILEN", "turuncu"),
         ):
             kart = QtWidgets.QFrame()
@@ -516,6 +517,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         harc, mah, mue, durumlar, tek, trend = {}, {}, {}, {}, [], []
         toplam_ucret = 0
         tescil_sayisi = 0
+        bekleyen_sayisi = 0
         aktif_sayisi = 0
         for _, d in tum:
             if self.glf.uygun(d):
@@ -526,6 +528,9 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
             durumlar[durum] = durumlar.get(durum, 0) + 1
             if durum == "Tescillendi":
                 tescil_sayisi += 1
+            elif durum == "Tescilde Bekliyor":
+                bekleyen_sayisi += 1
+                aktif_sayisi += 1
             elif durum not in ("Askıda Kaldı", "İptal"):
                 aktif_sayisi += 1
             m = d["muellif"] or "(Belirtilmemiş)"
@@ -545,6 +550,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.kpi_degerleri["toplam"].setText(f"{sum(durumlar.values()):,}".replace(",", "."))
         self.kpi_degerleri["aktif"].setText(f"{aktif_sayisi:,}".replace(",", "."))
         self.kpi_degerleri["tescil"].setText(f"{tescil_sayisi:,}".replace(",", "."))
+        self.kpi_degerleri["bekleyen"].setText(f"{bekleyen_sayisi:,}".replace(",", "."))
         self.kpi_degerleri["tahsilat"].setText(ek.para_yaz(toplam_ucret, 0))
         self.trend_rows = trend
         self.trend_hesapla()
