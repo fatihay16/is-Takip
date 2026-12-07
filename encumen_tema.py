@@ -697,51 +697,51 @@ QProgressBar::chunk {{ background:{t['VURGU']}; border-radius:5px; }}
 QLabel#hap {{ border-radius:9px; padding:2px 10px; font-weight:bold; }}
 
 /* ---- V3 bütün ekranlarda ortak okunabilirlik ve boşluk standardı */
-QWidget { font-family:"Segoe UI"; font-size:9.5pt; }
-QPushButton {
+QWidget {{ font-family:"Segoe UI"; font-size:9.5pt; }}
+QPushButton {{
     min-height:32px; padding:7px 13px; border-radius:8px;
-}
-QLineEdit, QComboBox, QSpinBox, QDateEdit {
+}}
+QLineEdit, QComboBox, QSpinBox, QDateEdit {{
     min-height:27px; padding:6px 10px; border-radius:8px;
-}
-QCheckBox { padding:3px 4px; spacing:8px; }
-QTableWidget, QTableView {
-    border-radius:12px; alternate-background-color:{t['BASLIK']};
-}
-QTableWidget::item, QTableView::item {
-    padding:6px 8px; border-bottom:1px solid {t['KENAR']};
-}
-QTableWidget QHeaderView::section, QTableView QHeaderView::section {
-    background:{t['BASLIK']}; color:{t['METIN']};
+}}
+QCheckBox {{ padding:3px 4px; spacing:8px; }}
+QTableWidget, QTableView {{
+    border-radius:12px; alternate-background-color:{{t['BASLIK']}};
+}}
+QTableWidget::item, QTableView::item {{
+    padding:6px 8px; border-bottom:1px solid {{t['KENAR']}};
+}}
+QTableWidget QHeaderView::section, QTableView QHeaderView::section {{
+    background:{{t['BASLIK']}}; color:{{t['METIN']}};
     padding:10px 9px; min-height:32px;
-    border:none; border-bottom:2px solid {t['KENAR']};
+    border:none; border-bottom:2px solid {{t['KENAR']}};
     font-weight:700;
-}
+}}
 QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
-QWidget#v3KayitTarihFiltreleri {
-    background:{t['KART']}; border:1px solid {t['KENAR']};
+QWidget#v3KayitTarihFiltreleri {{
+    background:{{t['KART']}}; border:1px solid {{t['KENAR']}};
     border-radius:11px; padding:5px;
-}
-QLabel#v3PageTitle { font-size:17pt; padding:3px 0px; }
-QLabel#v3PageSubtitle { font-size:9.5pt; }
-QLabel#kartSayi { font-size:24pt; }
-QLabel#kartBaslik { font-size:9.5pt; font-weight:600; }
-QFrame#kart { border-radius:14px; }
-QFrame#v3GrafikKutu {
-    background:{t['KART']}; border:1px solid {t['KENAR']};
+}}
+QLabel#v3PageTitle {{ font-size:17pt; padding:3px 0px; }}
+QLabel#v3PageSubtitle {{ font-size:9.5pt; }}
+QLabel#kartSayi {{ font-size:24pt; }}
+QLabel#kartBaslik {{ font-size:9.5pt; font-weight:600; }}
+QFrame#kart {{ border-radius:14px; }}
+QFrame#v3GrafikKutu {{
+    background:{{t['KART']}}; border:1px solid {{t['KENAR']}};
     border-radius:13px;
-}
+}}
 QTableWidget#v3FenTablo, QTableWidget#v3ZincirHareketTablosu,
-QTableWidget#v3SilinenTablo, QTableWidget#v3PasifTablo {
-    background:{t['KART']}; alternate-background-color:{t['BASLIK']};
-    border:1px solid {t['KENAR']}; border-radius:12px;
-}
-QLabel#v3FenEtiket, QLabel#v3FenBilgi {
-    color:{t['METIN']}; font-weight:600;
-}
-QLineEdit#v3FenMahalle, QLineEdit#v3FenAda, QLineEdit#v3FenParsel {
+QTableWidget#v3SilinenTablo, QTableWidget#v3PasifTablo {{
+    background:{{t['KART']}}; alternate-background-color:{{t['BASLIK']}};
+    border:1px solid {{t['KENAR']}}; border-radius:12px;
+}}
+QLabel#v3FenEtiket, QLabel#v3FenBilgi {{
+    color:{{t['METIN']}}; font-weight:600;
+}}
+QLineEdit#v3FenMahalle, QLineEdit#v3FenAda, QLineEdit#v3FenParsel {{
     min-height:29px; padding:6px 10px;
-}
+}}
 """
 
 
