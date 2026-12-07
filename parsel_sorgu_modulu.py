@@ -1420,12 +1420,13 @@ class Detay(QDialog):
         govde_ly.setSpacing(10)
         for sira, kayit in enumerate(kayitlar, 1):
             durum = str(kayit.get("durum") or "Belirsiz")
+            koyu_tema = QColor(self.pal["cv_bg"]).lightness() < 115
             if durum == "Aktif":
-                arka, on = "#E5F4E8", "#245C35"
+                arka, on = (("#203B2C", "#D9F5E2") if koyu_tema else ("#E5F4E8", "#245C35"))
             elif durum == "Pasif":
-                arka, on = "#FCE9DC", "#85451F"
+                arka, on = (("#49301E", "#FFE5C9") if koyu_tema else ("#FCE9DC", "#85451F"))
             else:
-                arka, on = "#EEF1F5", "#3D4A59"
+                arka, on = (("#303846", "#E3EAF3") if koyu_tema else ("#EEF1F5", "#3D4A59"))
             kart = QFrame()
             kart.setFrameShape(QFrame.Shape.StyledPanel)
             kart.setStyleSheet(f"QFrame {{ background:{arka}; border:1px solid #C8CED6; border-left:5px solid {on}; border-radius:7px; }}")
@@ -1439,11 +1440,23 @@ class Detay(QDialog):
             tarih_metni = tarih.strftime("%d/%m/%Y %H:%M" if tarih and (tarih.hour or tarih.minute) else "%d/%m/%Y") if tarih else "Tarih bilgisi kayıtta yok"
             tarih_lbl = QLabel(tarih_metni)
             tarih_lbl.setStyleSheet("color:#586575;border:0;background:transparent;font-size:9pt;")
+            tarih_lbl.setStyleSheet(f"color:{on};opacity:0.9;border:0;background:transparent;font-size:9pt;")
             kart_ly.addWidget(tarih_lbl)
-            aciklama = str(kayit.get("aciklama") or kayit.get("islem_turu") or kayit.get("pasif_mesaj") or "Ek açıklama bulunmuyor.")
+            tur = str(kayit.get("islem_turu") or "").strip()
+            if not tur:
+                kaynak_metin = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "")
+                _, tur = islem_ayikla_genis(kaynak_metin) if kaynak_metin else ("", "")
+            if tur:
+                tur_lbl = QLabel(f"İŞLEM: {tur}")
+                tur_lbl.setStyleSheet(
+                    f"color:{on};background:transparent;border:1px solid {on};"
+                    "border-radius:9px;padding:3px 8px;font-weight:600;font-size:8pt;"
+                )
+                kart_ly.addWidget(tur_lbl, 0, Qt.AlignmentFlag.AlignLeft)
+            aciklama = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "Ek açıklama bulunmuyor.")
             aciklama_lbl = QLabel(aciklama)
             aciklama_lbl.setWordWrap(True)
-            aciklama_lbl.setStyleSheet("color:#263442;border:0;background:transparent;")
+            aciklama_lbl.setStyleSheet(f"color:{on};border:0;background:transparent;")
             kart_ly.addWidget(aciklama_lbl)
             govde_ly.addWidget(kart)
         govde_ly.addStretch(1)
