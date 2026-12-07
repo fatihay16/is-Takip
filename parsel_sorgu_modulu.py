@@ -3907,10 +3907,12 @@ class App(QMainWindow):
         self.setStyleSheet(self.styleSheet() + v3_qss)
         # V3: tema/QSS uygulanmasından sonra da klasik çoklu satır seçimi açık kalsın.
         # Ctrl: tek tek ekle/çıkar, Shift: aralık seçimi, fareyle sürükleme: arka arkaya satırlar.
+        # Klasik çoklu satır seçimi: fareyle aralık sürükleme, Ctrl ile
+        # tek tek ekle/çıkar, Shift ile aralık seçimi.
         self.tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.tree.setDragEnabled(False)
-        self.tree.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
+        self.tree.setAutoScroll(True)
+        self.tree.setDragEnabled(False)  # Satır taşıma yok; seçim davranışı ExtendedSelection'da.
         QTimer.singleShot(0, self._tablo_genisliklerini_ayarla)
 
     def sutun_menusu_ac(self, konum):
@@ -3966,21 +3968,19 @@ class App(QMainWindow):
         return b
 
     def secili_indeksler(self):
-        """Tablodaki çoklu satır seçimini, sıralama/tema farklarından bağımsız oku."""
+        """Seçili görünür satırların kaynak rows indekslerini güvenilir biçimde döndür."""
         sm = self.tree.selectionModel()
         if sm is None:
             return []
-        secilen = set()
-        # SelectRows normalde selectedRows() döndürür. selectedIndexes() yedeği,
-        # Qt'nin bazı tema/model kombinasyonlarında satır indeksi boş döndüğü
-        # durumlarda Ctrl/Shift/sürükleme ile seçilen satırları kaybetmemeyi sağlar.
-        indeksler = sm.selectedRows()
-        if not indeksler:
-            indeksler = sm.selectedIndexes()
-        for ix in indeksler:
-            deger = ix.data(Qt.ItemDataRole.UserRole)
-            if isinstance(deger, int):
-                secilen.add(deger)
+        # selectedRows() bazı Qt görünüm/delegate durumlarında eksik kalabiliyor.
+        # SelectRows açıkken selectedIndexes() üzerinden satırları tekilleştir.
+        secilen = {}
+        for ix in sm.selectedIndexes():
+            if not ix.isValid():
+                continue
+            kaynak_indeks = ix.data(Qt.ItemDataRole.UserRole)
+            if isinstance(kaynak_indeks, int):
+                secilen[kaynak_indeks] = None
         return sorted(secilen)
 
     def closeEvent(self, olay):
