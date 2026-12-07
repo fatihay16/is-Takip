@@ -1338,6 +1338,16 @@ class ZoomableParselView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         self.setBackgroundBrush(QColor("#F5F7FA"))
+        self.olcum_modu = False
+        self.olcum_callback = None
+
+    def mousePressEvent(self, event):
+        if self.olcum_modu and event.button() == Qt.MouseButton.LeftButton:
+            if self.olcum_callback:
+                self.olcum_callback(self.mapToScene(event.position().toPoint()))
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def yakinlastir(self, carpan):
         yeni = self.transform().m11() * carpan
@@ -1543,6 +1553,16 @@ class KayitliParsellerHaritasi(QDialog):
         seciliye.setToolTip("Haritada en son tıkladığınız parsele odaklanır. Parselde çift tıklamak da aynı işi yapar.")
         seciliye.clicked.connect(lambda: self.parsel_yakinlas(self.secili_kayit, self.secili_sekil))
         yan_ly.addWidget(seciliye)
+        self.olcum_dugme = QCheckBox("Haritada mesafe ölç")
+        self.olcum_dugme.setToolTip("İki noktaya sırayla tıklayarak aralarındaki yaklaşık mesafeyi ölçün.")
+        self.olcum_dugme.toggled.connect(self.olcum_modunu_degistir)
+        yan_ly.addWidget(self.olcum_dugme)
+        self.olcum_sonuc = QLabel("Mesafe ölçümü için kutuyu işaretleyin.")
+        self.olcum_sonuc.setWordWrap(True)
+        yan_ly.addWidget(self.olcum_sonuc)
+        alan_btn = QPushButton("Seçili parselin alanını hesapla")
+        alan_btn.clicked.connect(self.secili_parsel_alani)
+        yan_ly.addWidget(alan_btn)
         tumune = QPushButton("Katmanın tamamını göster")
         tumune.clicked.connect(self.harita_sigdir)
         yan_ly.addWidget(tumune)
@@ -1566,6 +1586,9 @@ class KayitliParsellerHaritasi(QDialog):
         ana.addWidget(aciklama)
         self.secili_kayit = None
         self.secili_sekil = None
+        self.olcum_noktalari = []
+        self.olcum_cizgileri = []
+        self.harita.olcum_callback = self.olcum_noktasi_eklendi
         self.katmanlari_doldur()
         self.filtrele()
 
@@ -1779,6 +1802,65 @@ class KayitliParsellerHaritasi(QDialog):
         kapat.clicked.connect(pencere.accept)
         yerlesim.addWidget(kapat)
         pencere.exec()
+
+    def olcum_modunu_degistir(self, aktif):
+        self.harita.olcum_modu = bool(aktif)
+        self.olcum_noktalari = []
+        self._olcum_cizgilerini_temizle()
+        self.olcum_sonuc.setText("İlk ölçüm noktası için haritaya tıklayın." if aktif else "Mesafe ölçümü kapalı.")
+        self.harita.setDragMode(QGraphicsView.DragMode.NoDrag if aktif else QGraphicsView.DragMode.ScrollHandDrag)
+
+    def _olcum_cizgilerini_temizle(self):
+        for oge in self.olcum_cizgileri:
+            if oge.scene() is self.sahne:
+                self.sahne.removeItem(oge)
+        self.olcum_cizgileri = []
+
+    def olcum_noktasi_eklendi(self, nokta):
+        if not self.harita.olcum_modu:
+            return
+        self.olcum_noktalari.append(nokta)
+        isaret = self.sahne.addEllipse(nokta.x()-4, nokta.y()-4, 8, 8,
+                                       QPen(QColor("#145A9E"), 1.5), QBrush(QColor("#FFFFFF")))
+        isaret.setZValue(40)
+        self.olcum_cizgileri.append(isaret)
+        if len(self.olcum_noktalari) == 1:
+            self.olcum_sonuc.setText("Başlangıç noktası seçildi. Bitiş noktası için tekrar tıklayın.")
+            return
+        if len(self.olcum_noktalari) >= 2:
+            a, b = self.olcum_noktalari[-2], self.olcum_noktalari[-1]
+            cizgi = self.sahne.addLine(a.x(), a.y(), b.x(), b.y(), QPen(QColor("#145A9E"), 2.5, Qt.PenStyle.DashLine))
+            cizgi.setZValue(39)
+            self.olcum_cizgileri.append(cizgi)
+            proj = self._harita_projeksiyonu
+            if proj:
+                metre = math.hypot(b.x()-a.x(), b.y()-a.y()) / max(proj[-1], 1e-12)
+                sonuc = f"Ölçülen mesafe: {metre:.2f} m" if metre < 1000 else f"Ölçülen mesafe: {metre/1000:.3f} km"
+                self.olcum_sonuc.setText(sonuc + "\\nYeni ölçüm için tekrar tıklayın.")
+            self.olcum_noktalari = [b]
+
+    def secili_parsel_alani(self):
+        kayit = self.secili_kayit
+        if not kayit:
+            self.olcum_sonuc.setText("Önce haritadan bir parsel seçin.")
+            return
+        item = next((x for x in self.gosterilen if x.get("kayit") is kayit or x.get("kayit") == kayit), None)
+        proj = self._harita_projeksiyonu
+        if not item or not item.get("ringler") or not proj:
+            self.olcum_sonuc.setText("Seçili parselin hesaplanabilir geometrisi bulunamadı.")
+            return
+        _minx, _maxx, _miny, _maxy, lon0, lat0, lon_m, lat_m, _olcek = proj
+        alan = 0.0
+        for ring in item["ringler"]:
+            pts = [((x-lon0)*lon_m, (lat0-y)*lat_m) for x, y in ring]
+            if len(pts) < 3:
+                continue
+            alan += abs(sum(pts[i][0]*pts[(i+1)%len(pts)][1] - pts[(i+1)%len(pts)][0]*pts[i][1]
+                            for i in range(len(pts))) / 2.0)
+        if alan <= 0:
+            self.olcum_sonuc.setText("Parsel alanı hesaplanamadı.")
+        else:
+            self.olcum_sonuc.setText(f"Geometriden hesaplanan yaklaşık alan: {alan:,.2f} m²".replace(",", "X").replace(".", ",").replace("X", "."))
 
     def _ciz(self, *_):
         self._osm_nesil += 1  # Önceki katmanın geç gelen karo yanıtlarını geçersiz kıl.
