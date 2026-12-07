@@ -498,6 +498,32 @@ QDialog#v3RaporAyar QGroupBox#v3RaporGrup::title {{
     color:{t['VURGU_K']}; font-weight:700; padding:0px 7px;
 }}
 
+/* ---- V3 TKGM yardımcı pencereleri */
+QDialog#v3HareketAyarDialog QLineEdit#v3HareketAdres,
+QDialog#v3MahalleEslesmeDialog QComboBox#v3MahalleEslesmeSecim {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:7px 10px; min-height:24px;
+}}
+QDialog#v3HareketAyarDialog QLineEdit#v3HareketAdres:focus,
+QDialog#v3MahalleEslesmeDialog QComboBox#v3MahalleEslesmeSecim:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QDialog#v3HareketAyarDialog QPushButton#v3HareketIslem,
+QDialog#v3MahalleEslesmeDialog QPushButton#v3MahalleEslesmeUygula {{
+    min-height:31px; padding:6px 13px; font-weight:600;
+}}
+QDialog#v3FenIslemDialog QLabel {{
+    color:{t['METIN']};
+}}
+QDialog#v3FenIslemDialog QLineEdit,
+QDialog#v3FenIslemDialog QComboBox {{
+    min-height:24px; padding:6px 9px; border-radius:8px;
+}}
+QDialog#v3FenIslemDialog QPushButton {{
+    min-height:32px; padding:6px 14px;
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
