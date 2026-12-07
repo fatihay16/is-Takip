@@ -1522,6 +1522,7 @@ class KayitliParsellerHaritasi(QDialog):
         govde.addWidget(sol)
 
         self.sahne = QGraphicsScene(self)
+        self.sahne.selectionChanged.connect(self.coklu_secim_sayaci)
         self.harita = ZoomableParselView(self.sahne)
         govde.addWidget(self.harita)
 
@@ -1536,6 +1537,12 @@ class KayitliParsellerHaritasi(QDialog):
         self.detay.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.detay.setAlignment(Qt.AlignmentFlag.AlignTop)
         yan_ly.addWidget(self.detay, 1)
+        self.coklu_secim_bilgi = QLabel("Çoklu seçim: Ctrl tuşunu basılı tutarak parselleri tıklayın.")
+        self.coklu_secim_bilgi.setWordWrap(True)
+        yan_ly.addWidget(self.coklu_secim_bilgi)
+        coklu_ozet = QPushButton("Seçilen parselleri özetle")
+        coklu_ozet.clicked.connect(self.coklu_secim_ozetle)
+        yan_ly.addWidget(coklu_ozet)
         self.fen_butonlar = QVBoxLayout()
         self.fen_butonlar.setSpacing(5)
         yan_ly.addLayout(self.fen_butonlar)
@@ -1802,6 +1809,62 @@ class KayitliParsellerHaritasi(QDialog):
         kapat.clicked.connect(pencere.accept)
         yerlesim.addWidget(kapat)
         pencere.exec()
+
+    def coklu_secim_kayitlari(self):
+        """Çok parçalı geometrilerde aynı veri kaydını yalnızca bir kez say."""
+        sonuc, gorulen = [], set()
+        for oge in self.sahne.selectedItems():
+            if not isinstance(oge, KayitliParselSekli):
+                continue
+            kayit = oge.kayit
+            anahtar = self._anahtar(kayit.get("mahalle"), kayit.get("ada"), kayit.get("parsel"))
+            if anahtar not in gorulen:
+                gorulen.add(anahtar)
+                sonuc.append(kayit)
+        return sonuc
+
+    def coklu_secim_sayaci(self):
+        if hasattr(self, "coklu_secim_bilgi"):
+            adet = len(self.coklu_secim_kayitlari())
+            self.coklu_secim_bilgi.setText(
+                f"{adet} parsel seçili. Birden fazla seçim için Ctrl + tıklama kullanın."
+            )
+
+    def coklu_secim_ozetle(self):
+        kayitlar = self.coklu_secim_kayitlari()
+        if not kayitlar:
+            self.detay_baslik.setText("Çoklu parsel seçimi")
+            self.detay.setText("Özetlemek için haritada Ctrl tuşunu basılı tutarak birden fazla parsele tıklayın.")
+            return
+        durumlar = {}
+        alan_toplam = 0.0
+        alan_adet = 0
+        satirlar = []
+        for r in kayitlar:
+            durum = str(r.get("status") or "Belirsiz")
+            durumlar[durum] = durumlar.get(durum, 0) + 1
+            try:
+                if r.get("alan") not in (None, ""):
+                    alan_toplam += float(r.get("alan"))
+                    alan_adet += 1
+            except (TypeError, ValueError):
+                pass
+            satirlar.append(
+                f"{r.get('mahalle') or '-'} · {r.get('ada') or '-'}/{r.get('parsel') or '-'} · {durum}"
+            )
+        durum_metni = " · ".join(f"{k}: {v}" for k, v in sorted(durumlar.items()))
+        alan_metni = (f"{alan_toplam:,.2f} m²".replace(",", "X").replace(".", ",").replace("X", ".")
+                      if alan_adet else "Kayıtlı alan bilgisi yok")
+        liste = "<br>".join(html.escape(x) for x in satirlar[:15])
+        if len(satirlar) > 15:
+            liste += f"<br>… ve {len(satirlar)-15} parsel daha"
+        self.detay_baslik.setText(f"Çoklu seçim özeti · {len(kayitlar)} parsel")
+        self.detay.setText(
+            "<div style='font-family:Segoe UI,Arial;color:#263746;'>"
+            f"<b>Toplam kayıtlı alan:</b> {alan_metni}<br>"
+            f"<b>Alanı bulunan kayıt:</b> {alan_adet}/{len(kayitlar)}<br>"
+            f"<b>Durum dağılımı:</b> {html.escape(durum_metni)}<hr>{liste}</div>"
+        )
 
     def olcum_modunu_degistir(self, aktif):
         self.harita.olcum_modu = bool(aktif)
