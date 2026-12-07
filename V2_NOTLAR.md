@@ -65,3 +65,11 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - İl, ilçe, mahalle, ada, parsel, durum, alan, nitelik, işlem, yeni parseller ve son kontrol alanları sekme ayrımlı biçimde panoya alınır; Excel'e doğrudan yapıştırılabilir.
 - Kopyalama yalnızca panoyu kullanır; veritabanına veya TKGM sorgu akışına dokunmaz.
 - Kod GitHub'a işlendi; masaüstü ortamında çalıştırma testi bu oturumda yapılamadı.
+
+
+## V2 altıncı paket — Parsel tablosu klavye kısayolları
+
+- Tabloda seçili parseller Ctrl+C ile Excel'e yapıştırılabilir sekme ayrımlı biçimde panoya kopyalanır.
+- Ctrl+Enter ile seçili parselin ayrıntı ve hareket zinciri penceresi açılır.
+- Kısayollar yalnızca Parsel Sorgu tablosu odaktayken çalışır; başka ekranların kısayollarını etkilemez.
+- Kod GitHub'a işlendi; Windows/PySide6 masaüstü çalıştırma testi bu oturumda yapılamadı.
