@@ -1712,6 +1712,42 @@ class KayitliParsellerHaritasi(QDialog):
                 ok = self.sahne.addPolygon(uc, QPen(QColor("#7046A8"), 1), QBrush(QColor("#7046A8")))
                 ok.setZValue(-1)
         self._harita_isaretleri_ekle(olcek, orta_lat)
+        # Harita başlığı ve lejantı: PNG/PDF çıktısında da görünür.
+        katman = self.katman_listesi.currentItem().text() if self.katman_listesi.currentItem() else "Tüm katmanlar"
+        baslik = self.sahne.addText(f"PARSEL HARİTASI  •  {katman}")
+        baslik.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
+        baslik.setDefaultTextColor(QColor("#203344"))
+        baslik.setPos(35, 35)
+        baslik.setZValue(25)
+        altbaslik = self.sahne.addText(f"{datetime.now().strftime('%d.%m.%Y %H:%M')}  •  {len(self.gosterilen)} çizilebilir parsel")
+        altbaslik.setFont(QFont("Segoe UI", 8))
+        altbaslik.setDefaultTextColor(QColor("#526575"))
+        altbaslik.setPos(35, 58)
+        altbaslik.setZValue(25)
+        lejant_x, lejant_y = 940.0, 735.0
+        lejant_bg = self.sahne.addRect(lejant_x - 12, lejant_y - 12, 225, 92,
+                                       QPen(QColor("#AAB7C2"), 1), QBrush(QColor(255, 255, 255, 225)))
+        lejant_bg.setZValue(24)
+        lejant_baslik = self.sahne.addText("LEJANT")
+        lejant_baslik.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        lejant_baslik.setDefaultTextColor(QColor("#203344"))
+        lejant_baslik.setPos(lejant_x, lejant_y - 8)
+        lejant_baslik.setZValue(25)
+        lejant = [
+            ("#DDF3E3", "Aktif parsel"),
+            ("#FCE6D5", "Pasif parsel"),
+            ("#E7E0F7", "Hareket zinciri"),
+            ("#E8EDF3", "Bekleyen / belirsiz"),
+        ]
+        for sira, (renk, aciklama) in enumerate(lejant):
+            yy = lejant_y + 12 + sira * 16
+            kutu = self.sahne.addRect(lejant_x, yy, 11, 10, QPen(QColor("#687987"), 0.7), QBrush(QColor(renk)))
+            kutu.setZValue(25)
+            yazi = self.sahne.addText(aciklama)
+            yazi.setFont(QFont("Segoe UI", 7))
+            yazi.setDefaultTextColor(QColor("#263746"))
+            yazi.setPos(lejant_x + 18, yy - 4)
+            yazi.setZValue(25)
         self.sahne.setSceneRect(self.sahne.itemsBoundingRect().adjusted(-35, -35, 35, 35))
         self.harita_sigdir()
         self.sayac.setText(f"• {len(self.gosterilen)} çizilebilir parsel • Fare tekerleğiyle yakınlaşın")
