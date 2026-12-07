@@ -931,6 +931,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.v3_sidebar = QtWidgets.QFrame()
         self.v3_sidebar.setObjectName("v3Sidebar")
         self.v3_sidebar.setFixedWidth(238)
+        self.v3_sidebar_collapsed = False
         self.v3_sidebar.setStyleSheet("""
             QFrame#v3Sidebar { background:#10284B; border:0; }
             QLabel#v3Brand { color:#FFFFFF; font-size:16px; font-weight:700; padding:2px 4px; }
@@ -946,22 +947,43 @@ class AnaPencere(QtWidgets.QMainWindow):
             QPushButton#v3Backup:hover { background:#285486; border-color:#6C91C2; }
         """)
         sol = QtWidgets.QVBoxLayout(self.v3_sidebar)
-        sol.setContentsMargins(12, 22, 12, 14)
+        sol.setContentsMargins(12, 14, 12, 14)
         sol.setSpacing(5)
+        self.v3_sidebar_toggle = QtWidgets.QPushButton("☰  Menüyü daralt")
+        self.v3_sidebar_toggle.setObjectName("v3SidebarToggle")
+        self.v3_sidebar_toggle.setMinimumHeight(36)
+        self.v3_sidebar_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.v3_sidebar_toggle.setToolTip("Sol menüyü daralt")
+        self.v3_sidebar_toggle.setStyleSheet("""
+            QPushButton#v3SidebarToggle { color:#E7EFFD; background:#1C3C68;
+                border:1px solid #365782; border-radius:8px; padding:7px 10px;
+                text-align:left; font-weight:600; }
+            QPushButton#v3SidebarToggle:hover { background:#285486; border-color:#6C91C2; }
+        """)
+        self.v3_sidebar_toggle.clicked.connect(self._v3_sidebar_toggle)
+        sol.addWidget(self.v3_sidebar_toggle)
+        sol.addSpacing(8)
         marka = QtWidgets.QLabel("◈  MUSTAFAKEMALPAŞA")
         marka.setObjectName("v3Brand")
         marka_alt = QtWidgets.QLabel("BELEDİYESİ  •  İmar ve Şehircilik Müdürlüğü")
         marka_alt.setObjectName("v3BrandSub")
         sol.addWidget(marka)
         sol.addWidget(marka_alt)
+        self.v3_sidebar_brand = marka
+        self.v3_sidebar_brand_sub = marka_alt
+        self.v3_sidebar_sections = []
         bolum = QtWidgets.QLabel("İŞ VE KAYIT YÖNETİMİ")
         bolum.setObjectName("v3Section")
         sol.addWidget(bolum)
+        self.v3_sidebar_sections.append(bolum)
         self.v3_nav_buttons = []
         def v3_nav(metin, hedef, ikon=""):
             b = QtWidgets.QPushButton((ikon + "  " if ikon else "") + metin)
             b.setObjectName("v3Nav")
             b.setCheckable(True)
+            b.setProperty("v3FullText", (ikon + "  " if ikon else "") + metin)
+            b.setProperty("v3Icon", ikon or "•")
+            b.setToolTip(metin)
             b.setMinimumHeight(43)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _=False, h=hedef: self._v3_navigate(h))
@@ -972,15 +994,19 @@ class AnaPencere(QtWidgets.QMainWindow):
         bolum2 = QtWidgets.QLabel("SAHA VE PARSEL İŞLEMLERİ")
         bolum2.setObjectName("v3Section")
         sol.addWidget(bolum2)
+        self.v3_sidebar_sections.append(bolum2)
         v3_nav("Fen Klasörü", 2, "▣")
         v3_nav("Parsel Sorgu (TKGM)", "parsel", "⌕")
         bolum3 = QtWidgets.QLabel("ANALİZ VE RAPORLAMA")
         bolum3.setObjectName("v3Section")
         sol.addWidget(bolum3)
+        self.v3_sidebar_sections.append(bolum3)
         v3_nav("Grafikler ve Raporlar", 1, "▥")
         sol.addStretch(1)
         yedek = QtWidgets.QPushButton("  Yedek Al")
         yedek.setObjectName("v3Backup")
+        yedek.setProperty("v3FullText", "  Yedek Al")
+        yedek.setToolTip("Yedek Al")
         yedek.setMinimumHeight(40)
         yedek.setCursor(Qt.CursorShape.PointingHandCursor)
         yedek.clicked.connect(self.yedek_simdi)
@@ -989,6 +1015,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         alt_yazi.setObjectName("v3Footer")
         alt_yazi.setWordWrap(True)
         sol.addWidget(alt_yazi)
+        self.v3_sidebar_backup = yedek
+        self.v3_sidebar_footer = alt_yazi
         ana.addWidget(self.v3_sidebar)
 
         sag = QtWidgets.QWidget()
@@ -1263,6 +1291,36 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         self.tablo_yazi_uygula()
         self._v3_nav_guncelle(self.nb.currentIndex())
+
+    def _v3_sidebar_toggle(self):
+        self.v3_sidebar_collapsed = not self.v3_sidebar_collapsed
+        self._v3_sidebar_uygula()
+
+    def _v3_sidebar_uygula(self):
+        dar = self.v3_sidebar_collapsed
+        self.v3_sidebar.setFixedWidth(76 if dar else 238)
+        self.v3_sidebar.layout().setContentsMargins(8 if dar else 12, 14, 8 if dar else 12, 14)
+        self.v3_sidebar_toggle.setText("☰" if dar else "☰  Menüyü daralt")
+        self.v3_sidebar_toggle.setToolTip("Menüyü genişlet" if dar else "Menüyü daralt")
+        self.v3_sidebar_toggle.setStyleSheet("""
+            QPushButton#v3SidebarToggle { color:#E7EFFD; background:#1C3C68;
+                border:1px solid #365782; border-radius:8px; padding:7px 8px;
+                text-align:center; font-weight:700; }
+            QPushButton#v3SidebarToggle:hover { background:#285486; border-color:#6C91C2; }
+        """)
+        self.v3_sidebar_brand.setText("◈" if dar else "◈  MUSTAFAKEMALPAŞA")
+        self.v3_sidebar_brand.setAlignment(Qt.AlignmentFlag.AlignCenter if dar else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.v3_sidebar_brand_sub.setVisible(not dar)
+        for bolum in self.v3_sidebar_sections:
+            bolum.setVisible(not dar)
+        for dugme, _hedef in self.v3_nav_buttons:
+            dugme.setText(str(dugme.property("v3Icon")) if dar else str(dugme.property("v3FullText")))
+            dugme.setToolTip(str(dugme.property("v3FullText")).split("  ", 1)[-1] if dar else "")
+            dugme.setStyleSheet("text-align:center; padding:10px 2px;" if dar else "")
+        self.v3_sidebar_backup.setText("↓" if dar else str(self.v3_sidebar_backup.property("v3FullText")))
+        self.v3_sidebar_backup.setToolTip("Yedek Al")
+        self.v3_sidebar_backup.setStyleSheet("text-align:center; padding:8px 2px;" if dar else "")
+        self.v3_sidebar_footer.setVisible(not dar)
 
     def _v3_navigate(self, hedef):
         if hedef == "parsel":
