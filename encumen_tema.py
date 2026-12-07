@@ -405,6 +405,25 @@ QDialog#v3PasifParseller QPushButton, QDialog#v3RaporAyar QPushButton {{
 QDialog#v3KayitFormu QLabel, QDialog#v3TopluGuncelle QLabel {{
     color:{t['METIN']};
 }}
+QLabel#v3TopluBaslik {{
+    color:{t['METIN']}; font-size:18px; font-weight:700; padding-bottom:2px;
+}}
+QLineEdit#v3TopluAlan, QComboBox#v3TopluAlan {{
+    background:{t['KART']}; border:1px solid {t['KENAR']};
+    border-radius:8px; padding:6px 9px; min-height:23px;
+}}
+QLineEdit#v3TopluAlan:focus, QComboBox#v3TopluAlan:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QCheckBox#v3TopluAlanSecimi {{
+    spacing:8px; font-weight:600; padding:4px 2px;
+}}
+QPushButton#v3TopluUygula {{
+    min-height:36px; padding:7px 18px; font-weight:700;
+}}
+QTableWidget#v3SilinenTablo {{
+    border-radius:10px; alternate-background-color:{t['BASLIK']};
+}}
 QLabel#v3FormBaslik {{
     color:{t['METIN']}; font-size:18px; font-weight:700;
     padding-bottom:2px;
