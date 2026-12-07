@@ -285,16 +285,21 @@ class GrafikKutu(QtWidgets.QWidget):
     def __init__(self, ciz, min_yukseklik=150):
         super().__init__()
         self.ciz = ciz
+        self.setObjectName("v3GrafikKutu")
         self.setMinimumSize(220, min_yukseklik)
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
 
     def paintEvent(self, e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), renk("KART"))
-        p.setPen(renk("KENAR"))
-        p.drawRect(0, 0, self.width() - 1, self.height() - 1)
+        alan = self.rect().adjusted(1, 1, -1, -1)
+        p.setPen(QtGui.QPen(renk("KENAR"), 1))
+        p.setBrush(renk("KART"))
+        p.drawRoundedRect(alan, 11, 11)
+        p.save()
+        p.setClipRect(alan.adjusted(5, 5, -5, -5))
         self.ciz(p, self.width(), self.height())
+        p.restore()
 
 
 def dikey_bar(p, w, h, baslik, aylar, deger, fmt, bar_renk):
@@ -416,8 +421,10 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         ac = QtWidgets.QLabel("Bu sayfadaki filtreler yalnızca grafikleri etkiler. Varsayılan olarak tüm işler "
                               "(Tescillendi, Askıda Kaldı ve İptal dahil) hesaba katılır.")
         ac.setWordWrap(True)
+        ac.setObjectName("v3GrafikBilgi")
         v.addWidget(ac)
         self.gnb = QtWidgets.QTabWidget()
+        self.gnb.setObjectName("v3GrafikSekmeleri")
         v.addWidget(self.gnb, 1)
 
         genel = QtWidgets.QWidget()
@@ -438,6 +445,8 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         h = QtWidgets.QHBoxLayout()
         h.addWidget(QtWidgets.QLabel("Dönem:"))
         self.donem = QtWidgets.QComboBox()
+        self.donem.setObjectName("v3GrafikDonem")
+        self.donem.setMinimumHeight(34)
         self.donem.addItems(list(ek.DONEMLER))
         self.donem.activated.connect(lambda _: self.trend_degisti())
         h.addWidget(self.donem)
@@ -609,7 +618,8 @@ class ZincirDetay(QtWidgets.QDialog):
         ilk = f"{k['eski'][0][0]}/{k['eski'][0][1]}" if k.get("eski") else ""
         self.no = (self.z["kok"]["no"] if self.z else "") or k.get("parsel_no") or ilk
         self.setWindowTitle(f"{ek.no_etiket(self.no)} parsel hareket listesi")
-        self.resize(900, 560)
+        self.resize(980, 640)
+        self.setMinimumSize(760, 520)
         self.setObjectName("v3ZincirDetayDialog")
         v = QtWidgets.QVBoxLayout(self)
         v.setContentsMargins(12, 12, 12, 12)
@@ -643,6 +653,7 @@ class ZincirDetay(QtWidgets.QDialog):
         mesaj = k.get("aciklama") or ("Bu taşınmaz pasife alınmıştır." if k.get("durum") == "Pasif" else "Bu parsel aktif görünüyor.")
         m = QtWidgets.QLabel(mesaj)
         m.setWordWrap(True)
+        m.setObjectName("v3ZincirOzetMesaj")
         m.setAlignment(Qt.AlignmentFlag.AlignCenter)
         m.setStyleSheet(f"background:{ek.KART}; border:1px solid {ek.KENAR}; padding:16px;")
         v.addWidget(m)
@@ -657,8 +668,10 @@ class ZincirDetay(QtWidgets.QDialog):
         g.setContentsMargins(6, 10, 6, 0)
         for i, (ad, deger) in enumerate(satir):
             a = QtWidgets.QLabel(ad + ":")
+            a.setObjectName("v3ZincirOzetEtiket")
             a.setStyleSheet("font-weight:bold;")
             d = QtWidgets.QLabel(deger)
+            d.setObjectName("v3ZincirOzetDeger")
             d.setWordWrap(True)
             d.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             g.addWidget(a, i, 0, Qt.AlignmentFlag.AlignTop)
