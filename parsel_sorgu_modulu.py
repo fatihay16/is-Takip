@@ -1735,6 +1735,16 @@ class App(QMainWindow):
         bs.customContextMenuRequested.connect(self.sutun_menusu_ac)
         for j, w in enumerate(ParselModel.GENISLIK):
             self.tree.setColumnWidth(j, w)
+        # V2: gizlenen sütunları uygulama yeniden açıldığında da hatırla.
+        try:
+            gizli_sutunlar = json.loads(ayar_oku("v2_parsel_gizli_sutunlar", "[]"))
+            if not isinstance(gizli_sutunlar, list):
+                gizli_sutunlar = []
+        except (TypeError, ValueError):
+            gizli_sutunlar = []
+        for sutun in gizli_sutunlar:
+            if isinstance(sutun, int) and 0 <= sutun < len(ParselModel.BASLIK):
+                self.tree.setColumnHidden(sutun, True)
         if _et:
             bs.setFont(_et.font_yap(8.5, kalin=True, aralik=0.5))
         self.tree.doubleClicked.connect(lambda _i: self.detay_ac())
@@ -1820,12 +1830,22 @@ class App(QMainWindow):
             eylem = QAction(baslik, menu)
             eylem.setCheckable(True)
             eylem.setChecked(not self.tree.isColumnHidden(i))
-            eylem.toggled.connect(lambda gorunur, sutun=i: self.tree.setColumnHidden(sutun, not gorunur))
+            eylem.toggled.connect(lambda gorunur, sutun=i: self.sutun_gorunurlugunu_degistir(sutun, gorunur))
             menu.addAction(eylem)
         menu.addSeparator()
         tumunu_goster = menu.addAction("Tüm sütunları göster")
-        tumunu_goster.triggered.connect(lambda: [self.tree.setColumnHidden(i, False) for i in range(len(ParselModel.BASLIK))])
+        tumunu_goster.triggered.connect(self.tum_sutunlari_goster)
         menu.exec(self.tree.horizontalHeader().mapToGlobal(konum))
+
+    def sutun_gorunurlugunu_degistir(self, sutun, gorunur):
+        self.tree.setColumnHidden(sutun, not gorunur)
+        gizliler = [i for i in range(len(ParselModel.BASLIK)) if self.tree.isColumnHidden(i)]
+        ayar_yaz("v2_parsel_gizli_sutunlar", json.dumps(gizliler))
+
+    def tum_sutunlari_goster(self):
+        for i in range(len(ParselModel.BASLIK)):
+            self.tree.setColumnHidden(i, False)
+        ayar_yaz("v2_parsel_gizli_sutunlar", "[]")
 
     def _tablo_genisliklerini_ayarla(self):
         """Tablo sütunlarını pencerenin güncel genişliğine orantılı biçimde yay."""
