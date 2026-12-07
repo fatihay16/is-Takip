@@ -73,3 +73,11 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Ctrl+Enter ile seçili parselin ayrıntı ve hareket zinciri penceresi açılır.
 - Kısayollar yalnızca Parsel Sorgu tablosu odaktayken çalışır; başka ekranların kısayollarını etkilemez.
 - Kod GitHub'a işlendi; Windows/PySide6 masaüstü çalıştırma testi bu oturumda yapılamadı.
+
+
+## V2 yedinci paket — Parsel tablosunda sütuna göre sıralama
+
+- Tablo başlıklarına tıklayarak ilgili sütuna göre artan/azalan sıralama yapılabilir.
+- Ada, parsel ve alan sütunlarında değerler sayısal biçimde sıralanır; diğer sütunlarda metin sıralaması kullanılır.
+- Sıralama yalnızca ekrandaki model sırasını değiştirir; veritabanındaki kayıtların sırası veya içeriği değişmez.
+- Kod GitHub'a işlendi; masaüstü/PySide6 testini bu oturumda çalıştıramadım.
