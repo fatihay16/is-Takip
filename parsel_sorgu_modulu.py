@@ -17,7 +17,7 @@ from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGui
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem)
+                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1639,8 +1639,6 @@ class KayitliParsellerHaritasi(QDialog):
             ("Yeni parseller", (r.get("yeni_parseller") or "-").replace("; ", ", ")),
         ]
         self.detay.setText("\n".join(f"{k}: {v}" for k, v in alanlar))
-        self.harita.centerOn(self.harita.mapToScene(self.harita.mapFromGlobal(self.cursor().pos())))
-        self.harita.yakinlastir(1.35)
 
 
 
