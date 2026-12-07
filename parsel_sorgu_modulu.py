@@ -1865,6 +1865,7 @@ class KayitliParsellerHaritasi(QDialog):
         aciklama.setObjectName("v3DialogAciklama")
         yerlesim.addWidget(aciklama)
         tablo = QTableWidget(len(kayitlar), 6)
+        tablo.setObjectName("v3GeometrisizTablo")
         tablo.setHorizontalHeaderLabels(["İlçe", "Mahalle", "Ada", "Parsel", "Durum", "Nitelik"])
         tablo.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         tablo.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -1882,7 +1883,8 @@ class KayitliParsellerHaritasi(QDialog):
         yerlesim.addWidget(tablo, 1)
         tablo.setMinimumHeight(300)
         kapat = QPushButton("Kapat")
-        kapat.setMinimumHeight(34)
+        kapat.setObjectName("v3GeometrisizKapat")
+        kapat.setMinimumHeight(36)
         kapat.clicked.connect(pencere.accept)
         yerlesim.addWidget(kapat, 0, Qt.AlignmentFlag.AlignRight)
         pencere.exec()
@@ -3712,6 +3714,7 @@ class App(QMainWindow):
         self.vars = {}
         for i, (etiket, key) in enumerate((("İl", "il"), ("İlçe", "ilce"), ("Mahalle", "mahalle"), ("Ada", "ada"), ("Parsel", "parsel"))):
             _e = QLabel(etiket)
+            _e.setObjectName("v3ParselFormEtiket")
             _e.setStyleSheet(f"color:{self.tk['SOLUK']};font-size:8.5pt;" if self.tk else "")
             izgara.addWidget(_e, 0, i)
             if key in ("il", "ilce", "mahalle"):
@@ -3724,6 +3727,7 @@ class App(QMainWindow):
             else:
                 w = Metin()
             self.vars[key] = w
+            w.setObjectName("v3ParselForm_" + key)
             w.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             izgara.addWidget(w, 1, i)
             izgara.setColumnStretch(i, 1)
