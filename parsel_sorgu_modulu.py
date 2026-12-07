@@ -1462,6 +1462,8 @@ class KayitliParsellerHaritasi(QDialog):
         baslik.setStyleSheet("font-size:16pt;font-weight:700;")
         ust.addWidget(baslik)
         self.sayac = QLabel()
+        self.sayac.setObjectName("v3HaritaSayac")
+        self.sayac.setMinimumHeight(30)
         ust.addWidget(self.sayac)
         ust.addStretch(1)
         self.ara = QLineEdit()
@@ -1484,7 +1486,9 @@ class KayitliParsellerHaritasi(QDialog):
         sol_ly = QVBoxLayout(sol)
         sol_ly.setContentsMargins(12, 12, 12, 12)
         sol_ly.setSpacing(9)
-        sol_ly.addWidget(QLabel("KATMANLAR"))
+        katman_baslik = QLabel("KATMANLAR")
+        katman_baslik.setObjectName("v3HaritaBolumBaslik")
+        sol_ly.addWidget(katman_baslik)
         self.katman_turu = QComboBox()
         self.katman_turu.addItem("Mahallelere göre", "mahalle")
         self.katman_turu.addItem("Fen işlerine göre", "is")
@@ -1544,6 +1548,7 @@ class KayitliParsellerHaritasi(QDialog):
         yan_ly.setContentsMargins(12, 12, 12, 12)
         yan_ly.setSpacing(9)
         self.detay_baslik = QLabel("Parsel seçin")
+        self.detay_baslik.setObjectName("v3HaritaDetayBaslik")
         self.detay_baslik.setWordWrap(True)
         self.detay_baslik.setStyleSheet("font-size:12pt;font-weight:700;")
         yan_ly.addWidget(self.detay_baslik)
@@ -1631,10 +1636,14 @@ class KayitliParsellerHaritasi(QDialog):
             QWidget#v3HaritaKatmanPaneli, QWidget#v3HaritaDetayPaneli {
                 background:palette(alternate-base); border:1px solid palette(mid); border-radius:10px;
             }
-            QLabel#v3HaritaBaslik { padding:2px 0 5px 0; }
+            QLabel#v3HaritaBaslik { padding:2px 0 5px 0; font-size:16pt; font-weight:700; }
+            QLabel#v3HaritaBolumBaslik { color:palette(highlight); font-weight:800; letter-spacing:1px; padding-bottom:5px; }
+            QLabel#v3HaritaDetayBaslik { padding-bottom:6px; }
+            QLabel#v3HaritaSayac { background:palette(base); border:1px solid palette(mid); border-radius:8px; padding:5px 11px; font-weight:700; }
             QLineEdit, QComboBox { min-height:29px; padding:3px 8px; border-radius:6px; }
             QPushButton { min-height:30px; padding:4px 10px; border-radius:7px; }
             QListWidget { border:1px solid palette(mid); border-radius:7px; padding:3px; }
+            QLabel#v3HaritaDipnot { color:palette(mid); padding:3px 2px; font-size:9pt; }
         """)
         govde.setStretchFactor(0, 0)
         govde.setStretchFactor(1, 1)
@@ -1643,6 +1652,7 @@ class KayitliParsellerHaritasi(QDialog):
         ana.addWidget(govde, 1)
 
         aciklama = QLabel("Fare tekerleğiyle yakınlaşın/uzaklaşın, sol tuşla haritayı sürükleyin. Yalnızca yerel parsel_kayitlari.db içindeki koordinatı bulunan kayıtlar çizilir; TKGM'ye sorgu gönderilmez.")
+        aciklama.setObjectName("v3HaritaDipnot")
         aciklama.setWordWrap(True)
         ana.addWidget(aciklama)
         self.secili_kayit = None
