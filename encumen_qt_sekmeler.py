@@ -394,7 +394,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.gdata = {"harc": [], "tek": [], "mahalle": [], "muellif": [], "durum": [], "aylik": ([], [], [])}
+        self.gdata = {"harc": [], "tek": [], "mahalle": [], "muellif": [], "durum": [], "mahalle_bekleyen": [], "aylik": ([], [], [])}
         self.trend_rows = []
         v = QtWidgets.QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 10)
@@ -433,6 +433,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
             ("aktif", "AKTIF IS", "mor"),
             ("tescil", "TESCILLENDI", "yesil"),
             ("bekleyen", "TESCIL BEKLEYEN", "turuncu"),
+            ("ortalama", "ORT. BEKLEME (GUN)", "mor"),
             ("tahsilat", "TAHSIL EDILEN", "turuncu"),
         ):
             kart = QtWidgets.QFrame()
@@ -463,11 +464,13 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.c2 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Mahalle bazlı iş sayısı (ilk 12)", self.gdata["mahalle"], lambda x: str(x)))
         self.c3 = GrafikKutu(lambda p, w, h: pasta(p, w, h, "Müellife göre iş sayısı", self.gdata["muellif"]))
         self.c7 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "İşlerin durum dağılımı", self.gdata["durum"], lambda x: str(x), sol=175, maks=28), 170)
+        self.c8 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Mahalle bazında tescil bekleyen işler", self.gdata["mahalle_bekleyen"], lambda x: str(x), sol=175, maks=25), 170)
         g.addWidget(self.c1, 0, 0)
         g.addWidget(self.c4, 0, 1)
         g.addWidget(self.c2, 1, 0)
         g.addWidget(self.c3, 1, 1)
-        g.addWidget(self.c7, 2, 0, 1, 2)
+        g.addWidget(self.c7, 2, 0)
+        g.addWidget(self.c8, 2, 1)
         g.setRowStretch(0, 1)
         g.setRowStretch(1, 1)
         g.setRowStretch(2, 1)
@@ -500,7 +503,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.gnb.addTab(trend, "Aylık trend")
 
     def kutular(self):
-        return (self.c1, self.c2, self.c3, self.c4, self.c5, self.c6, self.c7)
+        return (self.c1, self.c2, self.c3, self.c4, self.c5, self.c6, self.c7, self.c8)
 
     def ciz_hepsi(self):
         for c in self.kutular():
@@ -514,11 +517,13 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
     def guncelle(self, tum=None):
         if tum is None:
             tum = self.app.tum_kayitlar()
-        harc, mah, mue, durumlar, tek, trend = {}, {}, {}, {}, [], []
+        harc, mah, mue, durumlar, mahalle_bekleyen, tek, trend = {}, {}, {}, {}, {}, [], []
         toplam_ucret = 0
         tescil_sayisi = 0
         bekleyen_sayisi = 0
         aktif_sayisi = 0
+        bekleme_toplami = 0
+        bekleme_adedi = 0
         for _, d in tum:
             if self.glf.uygun(d):
                 trend.append(d)
@@ -533,6 +538,13 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
                 aktif_sayisi += 1
             elif durum not in ("Askıda Kaldı", "İptal"):
                 aktif_sayisi += 1
+            if not ek.arsiv_mi(durum):
+                gun = ek.bekleme_gun(d, datetime.date.today())
+                if gun != "":
+                    bekleme_toplami += int(gun)
+                    bekleme_adedi += 1
+            if durum == "Tescilde Bekliyor" and d.get("mahalle"):
+                mahalle_bekleyen[d["mahalle"]] = mahalle_bekleyen.get(d["mahalle"], 0) + 1
             m = d["muellif"] or "(Belirtilmemiş)"
             u = ek.para(d["alinan_ucret"])
             toplam_ucret += u
@@ -546,11 +558,14 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.gdata = {"harc": [t for t in sirali(harc) if t[1] > 0][:12],
                       "tek": sorted(tek, key=lambda t: (-t[1], ek.tr_sira(t[0])))[:10],
                       "mahalle": sirali(mah)[:12], "muellif": sirali(mue),
-                      "durum": sirali(durumlar), "aylik": ([], [], [])}
+                      "durum": sirali(durumlar), "mahalle_bekleyen": sirali(mahalle_bekleyen)[:12],
+                      "aylik": ([], [], [])}
         self.kpi_degerleri["toplam"].setText(f"{sum(durumlar.values()):,}".replace(",", "."))
         self.kpi_degerleri["aktif"].setText(f"{aktif_sayisi:,}".replace(",", "."))
         self.kpi_degerleri["tescil"].setText(f"{tescil_sayisi:,}".replace(",", "."))
         self.kpi_degerleri["bekleyen"].setText(f"{bekleyen_sayisi:,}".replace(",", "."))
+        ortalama = round(bekleme_toplami / bekleme_adedi) if bekleme_adedi else 0
+        self.kpi_degerleri["ortalama"].setText(str(ortalama))
         self.kpi_degerleri["tahsilat"].setText(ek.para_yaz(toplam_ucret, 0))
         self.trend_rows = trend
         self.trend_hesapla()
