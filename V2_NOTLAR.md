@@ -155,3 +155,13 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - İşlem tarihi ve işlem türü ayrı sütunlarda korunur.
 - Üst-alt parsel ilişkisi servis tarafından açıkça verilmediğinde kesin ebeveyn bağlantısı varmış gibi gösterilmez; sekmede bu sınırlama kullanıcıya açıklanır.
 - Veritabanı şeması ve TKGM istek sayısı değiştirilmedi. Windows üzerinde görsel/çalışma testi yapılmadı.
+
+
+## V2 on yedinci paket — Parsel zincirini durum gruplarına ayırma
+
+- Hareket Zinciri sekmesinde alt parseller Aktif, Pasif ve Belirsiz başlıkları altında ayrı tablolar halinde gösterilir.
+- Her grup başlığında kayıt adedi yer alır; üstte toplam ve durum sayaçları gösterilir.
+- Bağlantı bilgisi, işlem tarihi ve işlem türü sütunları korunur.
+- TKGM'nin açıkça sağlamadığı ebeveyn/çocuk bağlantısı kesinmiş gibi gösterilmez.
+- Yalnızca pencere sunumu değişti; veritabanı şeması ve sorgu akışı değişmedi.
+- Windows üzerinde görsel/çalışma testi yapılmadı.
