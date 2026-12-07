@@ -396,6 +396,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.app = app
         self.gdata = {"harc": [], "tek": [], "mahalle": [], "muellif": [], "durum": [], "mahalle_bekleyen": [], "aylik": ([], [], [])}
         self.trend_rows = []
+        self.rapor_rows = []
         v = QtWidgets.QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 10)
         v.setSpacing(9)
@@ -412,6 +413,9 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         self.glf = app.ListeFiltreleriSinif(f1, self.guncelle)
         f1.addWidget(_dugme("Filtreleri Temizle", self.temizle))
         f1.addStretch(1)
+        f1.addWidget(_dugme("Excel'e Aktar", self.rapor_excel_disa_aktar, "vurgu"))
+        f1.addWidget(_dugme("PDF Oluştur", self.rapor_pdf_olustur))
+        f1.addWidget(_dugme("Yazdır", self.rapor_yazdir))
         v.addLayout(f1)
         self.gta = app.TarihAraligiSinif(self.guncelle)
         self.gta.alan.setFixedWidth(150)
@@ -524,11 +528,13 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         aktif_sayisi = 0
         bekleme_toplami = 0
         bekleme_adedi = 0
+        rapor_rows = []
         for _, d in tum:
             if self.glf.uygun(d):
                 trend.append(d)
             if not (self.glf.uygun(d) and self.gta.uygun(d)):
                 continue
+            rapor_rows.append(dict(d))
             durum = str(d.get("onay") or "Belirtilmemiş").strip() or "Belirtilmemiş"
             durumlar[durum] = durumlar.get(durum, 0) + 1
             if durum == "Tescillendi":
@@ -567,6 +573,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         ortalama = round(bekleme_toplami / bekleme_adedi) if bekleme_adedi else 0
         self.kpi_degerleri["ortalama"].setText(str(ortalama))
         self.kpi_degerleri["tahsilat"].setText(ek.para_yaz(toplam_ucret, 0))
+        self.rapor_rows = rapor_rows
         self.trend_rows = trend
         self.trend_hesapla()
         self.ciz_hepsi()
@@ -577,6 +584,113 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
     def trend_degisti(self):
         self.trend_hesapla()
         self.ciz_hepsi()
+
+    # ---- filtrelenmiş raporu dışa aktarma / yazdırma
+    RAPOR_ALANLARI = (
+        ("mahalle", "Mahalle"), ("ada_parsel", "Ada / Parsel"), ("islem", "İşlem"),
+        ("encumen_tarihi", "Encümen Tarihi"), ("karar_no", "Karar No"),
+        ("karar_tarihi", "Karar Tarihi"), ("alinan_ucret", "Alınan Ücret"),
+        ("muellif", "Müellif"), ("onay", "Durum"),
+        ("makbuz_tarihi", "Makbuz Tarihi"), ("makbuz_no", "Makbuz No"),
+        ("bekleme", "Bekleme (gün)"), ("parsel_durum", "Parsel Durumu"),
+        ("parsel_yeni", "Yeni Parseller"), ("aciklama", "Açıklama"),
+    )
+
+    def _rapor_degerleri(self):
+        return [[str(d.get(k) or "") for k, _ in self.RAPOR_ALANLARI] for d in self.rapor_rows]
+
+    def _rapor_html(self):
+        from html import escape
+        basliklar = "".join(f"<th>{escape(b)}</th>" for _, b in self.RAPOR_ALANLARI)
+        satirlar = []
+        for vals in self._rapor_degerleri():
+            satirlar.append("<tr>" + "".join(f"<td>{escape(x)}</td>" for x in vals) + "</tr>")
+        filtre_ozeti = f"Rapor tarihi: {datetime.date.today().strftime('%d.%m.%Y')} · Kayıt sayısı: {len(self.rapor_rows)}"
+        return ("<!doctype html><html><head><meta charset='utf-8'><style>"
+                "body{font-family:Arial,sans-serif;color:#1f2937;font-size:9pt}"
+                "h1{font-size:18pt;color:#17365d;margin-bottom:4px}"
+                ".sub{color:#64748b;margin-bottom:16px}"
+                "table{border-collapse:collapse;width:100%}th{background:#17365d;color:white}"
+                "th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}"
+                "tr:nth-child(even){background:#f1f5f9}</style></head><body>"
+                "<h1>Mustafakemalpaşa Belediyesi</h1><h2>İmar ve Şehircilik Müdürlüğü</h2>"
+                "<div class='sub'>İmar Uygulamaları · Filtrelenmiş Rapor<br>" + filtre_ozeti + "</div>"
+                "<table><thead><tr>" + basliklar + "</tr></thead><tbody>" + "".join(satirlar) +
+                "</tbody></table></body></html>")
+
+    def rapor_excel_disa_aktar(self):
+        yol, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Excel raporunu kaydet", "Imar_Raporu.xlsx", "Excel Dosyası (*.xlsx)")
+        if not yol:
+            return
+        if not yol.lower().endswith(".xlsx"):
+            yol += ".xlsx"
+        try:
+            from openpyxl import Workbook
+            from openpyxl.styles import Font, PatternFill, Alignment
+            from openpyxl.utils import get_column_letter
+            wb = Workbook()
+            ws = wb.active
+            ws.title = "İmar Raporu"
+            ws.append(["MUSTAFAKEMALPAŞA BELEDİYESİ"])
+            ws.append(["İMAR VE ŞEHİRCİLİK MÜDÜRLÜĞÜ"])
+            ws.append([f"Filtrelenmiş rapor · {datetime.date.today().strftime('%d.%m.%Y')} · {len(self.rapor_rows)} kayıt"])
+            ws.append([])
+            baslangic = 5
+            ws.append([b for _, b in self.RAPOR_ALANLARI])
+            for vals in self._rapor_degerleri():
+                ws.append(vals)
+            for hucre in ws[baslangic]:
+                hucre.font = Font(bold=True, color="FFFFFF")
+                hucre.fill = PatternFill("solid", fgColor="17365D")
+                hucre.alignment = Alignment(vertical="center", wrap_text=True)
+            ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(self.RAPOR_ALANLARI))
+            ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(self.RAPOR_ALANLARI))
+            ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=len(self.RAPOR_ALANLARI))
+            ws.freeze_panes = "A6"
+            ws.auto_filter.ref = f"A5:{get_column_letter(len(self.RAPOR_ALANLARI))}{ws.max_row}"
+            ws.sheet_view.showGridLines = False
+            for col in range(1, len(self.RAPOR_ALANLARI) + 1):
+                degerler = [len(str(ws.cell(row, col).value or "")) for row in range(5, min(ws.max_row, 100) + 1)]
+                ws.column_dimensions[get_column_letter(col)].width = min(max(max(degerler + [12]) + 2, 13), 34)
+            wb.save(yol)
+            self.app.bilgi("Excel raporu hazır", f"{len(self.rapor_rows)} kayıt Excel dosyasına aktarıldı.\\n{yol}")
+        except Exception as ex:
+            self.app.hata("Excel dışa aktarma hatası", str(ex))
+
+    def _rapor_yazdir(self, pdf_yolu=""):
+        from PySide6.QtPrintSupport import QPrinter, QPrintDialog
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        if pdf_yolu:
+            printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+            printer.setOutputFileName(pdf_yolu)
+        else:
+            dialog = QPrintDialog(printer, self)
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return
+        doc = QtGui.QTextDocument()
+        doc.setDocumentMargin(28)
+        doc.setHtml(self._rapor_html())
+        doc.print_(printer)
+
+    def rapor_pdf_olustur(self):
+        yol, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "PDF raporunu kaydet", "Imar_Raporu.pdf", "PDF Dosyası (*.pdf)")
+        if not yol:
+            return
+        if not yol.lower().endswith(".pdf"):
+            yol += ".pdf"
+        try:
+            self._rapor_yazdir(yol)
+            self.app.bilgi("PDF raporu hazır", f"{len(self.rapor_rows)} kayıt PDF dosyasına aktarıldı.\\n{yol}")
+        except Exception as ex:
+            self.app.hata("PDF oluşturma hatası", str(ex))
+
+    def rapor_yazdir(self):
+        try:
+            self._rapor_yazdir()
+        except Exception as ex:
+            self.app.hata("Yazdırma hatası", str(ex))
 
 
 # ================================================================ parsel zinciri (eski -> yeni) grafiği
