@@ -22,3 +22,14 @@ Bu dal, `is-takip-v1.1` dalının son hâlinden oluşturulmuştur. V1/V1.1 dalla
 ## Test durumu
 
 Bu commitler GitHub dalına işlendi; bu ortamda Windows masaüstü uygulaması çalıştırılamadığı için gerçek veritabanıyla açılış, görsel düzen ve TKGM uçtan uca testi yapılmış değildir. İlk deneme V1'in kullandığı canlı veritabanı yerine bir kopya üzerinde yapılmalıdır. V1/V1.1 dalı korunmalıdır.
+
+## V2 ikinci paket — Parsel detay paneli
+
+- Parsel Sorgu tablosunun sağına, seçili parseli anlık gösteren bir detay paneli eklendi.
+- İl/ilçe/mahalle, ada/parsel, durum, alan, nitelik, son kontrol zamanı ve bağlı iş kayıtları tek ekranda gösterilir.
+- Pasif parsellerde pasif işlem açıklaması, işlem türü/tarihi ve yeni parseller de gösterilir.
+- Varsa devam parsellerinden oluşan hareket zinciri kısa özet olarak gösterilir.
+- “Hareket zincirini ve ayrıntıları aç” düğmesi mevcut ayrıntılı hareket penceresini açar.
+- “Parsel bilgisini kopyala” düğmesi seçili parselin konum ve numara bilgisini panoya kopyalar.
+- Panel yalnızca kayıtlı veriyi okur; seçme veya paneli açma sırasında TKGM'ye yeni sorgu göndermez.
+- Değişiklik yalnızca arayüz katmanındadır; SQLite tabloları, TKGM sorgu sayacı ve parsel_kontrol yazma akışı değiştirilmedi.
