@@ -1102,6 +1102,25 @@ class ParselModel(QAbstractTableModel):
             return _et.tr_buyuk(self.BASLIK[bolum]) if _et else self.BASLIK[bolum]
         return None
 
+    def sort(self, column, order=Qt.SortOrder.AscendingOrder):
+        if not self.satirlar or not (0 <= column < len(self.BASLIK)):
+            return
+        self.layoutAboutToBeChanged.emit()
+
+        def anahtar(kayit):
+            deger = str(kayit[2][column] or "").strip()
+            # Sayısal alanları metin gibi değil, sayısal sırayla diz.
+            if column in (3, 4, 7):
+                temiz = deger.replace(".", "").replace(",", ".")
+                try:
+                    return (0, float(temiz))
+                except (TypeError, ValueError):
+                    pass
+            return (1, deger.casefold())
+
+        self.satirlar.sort(key=anahtar, reverse=(order == Qt.SortOrder.DescendingOrder))
+        self.layoutChanged.emit()
+
     def data(self, index, rol=Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
@@ -1696,6 +1715,8 @@ class App(QMainWindow):
         self.model = ParselModel(self.pal)
         self.tree = QTableView()
         self.tree.setModel(self.model)
+        # V2: sütun başlıklarına tıklayarak sıralama; sayısal alanlar sayısal sıralanır.
+        self.tree.setSortingEnabled(True)
         # QSS stillerinin model BackgroundRole rengini ezmesini önlemek için özel satır çizici.
         self.tree.setItemDelegate(ParselSatirDelegate(self.tree))
         self.tree.setAlternatingRowColors(False)
