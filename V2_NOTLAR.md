@@ -250,3 +250,15 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Son kontrol tarihi bulunmayan kayıtlar bu filtreye dahil edilmez; bu seçenek yalnızca daha önce sorgulanmış ama uzun süredir yeniden kontrol edilmemiş parselleri hedefler.
 - Filtre mevcut arama, kapalı kayıtları gösterme tercihi ve Excel'e aktarma kapsamıyla birlikte çalışır.
 - Filtre tercihi diğer hızlı filtreler gibi yerel ayarlarda saklanır. Veritabanı ve TKGM sorgu akışı değişmedi.
+
+
+## V2 yirmi sekizinci paket — Fen Klasörü katmanlı parsel haritası
+
+- Kayıtlı Parseller Haritası düğmesi TKGM Parsel Sorgu penceresinden kaldırılarak Fen Klasörü araç çubuğuna taşındı.
+- Haritada sol tarafta Mahallelere göre / Fen işlerine göre katman seçimi eklendi.
+- Mahalle seçimi yalnızca o mahalledeki kayıtlı geometrileri gösterir. Fen işi seçimi, işin eski ve yeni parsel listesiyle eşleşen kayıtlı geometrileri gösterir.
+- Fare tekerleğiyle yakınlaştırma/uzaklaştırma, sol tuşla haritayı sürükleme ve + / − düğmeleri eklendi. Katmanın tamamını göster komutu görünümü yeniden sığdırır.
+- Parsel seçildiğinde ayrıntıları sağ panelde gösterilir ve harita seçilen konuma yaklaşır.
+- Yalnızca yerel parsel_kayitlari.db geometrileri kullanılır; yeni TKGM isteği ve veritabanı şeması değişikliği yoktur.
+- Koordinatı/geometrisi daha önce kaydedilmemiş eski parseller haritada çizilemez; kayıtları silinmez veya değiştirilmez.
+- Kod GitHub V2 dalına işlendi. Windows/PySide6 gerçek verisiyle çalışma ve görsel test henüz yapılmadı.
