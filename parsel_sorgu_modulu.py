@@ -600,7 +600,7 @@ def son_kontrol(r):
 
 
 def son_kontrol_bicim(deger):
-    """Son kontrol bilgisini gg/aa/yyyy SS:DD biçiminde gösterir."""
+    """Son kontrol bilgisini gg/aa/yyyy SS:DD değil, gg/aa/yyyy HH:MM biçiminde gösterir."""
     try:
         dt = datetime.fromisoformat(str(deger or "").replace("Z", "+00:00"))
         return dt.strftime("%d/%m/%Y %H:%M")
