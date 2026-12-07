@@ -182,3 +182,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Renkler tablo hücrelerine doğrudan uygulandığından tema stil sayfasının arka planı ezmesi önlenmeye çalışılır.
 - Yalnızca Hareket Zinciri sekmesinin görünümü değişti; veri ve TKGM sorgu akışı etkilenmedi.
 - Windows üzerinde gerçek görsel test henüz yapılmadı.
+
+
+## V2 yirminci paket — Zaman çizelgesinde işlem rozetleri ve koyu tema
+
+- Zaman çizelgesi kartları açık/koyu temaya göre ayrı renklerle çizilir; koyu temada açık yazı ve koyu kart zemini kullanılır.
+- İşlem türü kayıtta varsa veya açıklamadan güvenle çıkarılabiliyorsa "İŞLEM: ..." rozeti gösterilir.
+- Kart açıklaması ve tarih metni kartın durum rengiyle uyumlu hale getirilir.
+- Tarih sıralama mantığı korunur; kayıt tarihi yoksa tarih uydurulmaz.
+- Yalnızca zaman çizelgesi görünümü değişti. Windows üzerinde gerçek tema testi henüz yapılmadı.
