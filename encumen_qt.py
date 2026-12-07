@@ -999,19 +999,26 @@ class AnaPencere(QtWidgets.QMainWindow):
         bant = QtWidgets.QFrame()
         bant.setObjectName("bant")
         bh = QtWidgets.QHBoxLayout(bant)
-        bh.setContentsMargins(0, 0, 0, 0)
+        bh.setContentsMargins(18, 10, 8, 10)
+        bh.setSpacing(0)
+        baslik_kutu = QtWidgets.QVBoxLayout()
+        baslik_kutu.setContentsMargins(0, 0, 0, 0)
+        baslik_kutu.setSpacing(2)
         l1 = QtWidgets.QLabel("İmar ve Şehircilik Müdürlüğü")
         l1.setObjectName("bantBaslik")
+        l1.setContentsMargins(0, 0, 0, 0)
         l2 = QtWidgets.QLabel("Mustafakemalpaşa Belediyesi  •  İş Takip ve Parsel Yönetim Sistemi")
         l2.setObjectName("bantAlt")
+        l2.setContentsMargins(2, 0, 0, 0)
+        baslik_kutu.addWidget(l1)
+        baslik_kutu.addWidget(l2)
         self.bildirim = QtWidgets.QLabel("")
         self.bildirim.setObjectName("bildirim")
         self.tema_dugme = TiklaEtiket()
         self.tema_dugme.setObjectName("temaDugme")
         self.tema_dugme.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tema_dugme.tiklandi.connect(self.tema_degistir)
-        bh.addWidget(l1)
-        bh.addWidget(l2)
+        bh.addLayout(baslik_kutu)
         bh.addStretch(1)
         bh.addWidget(self.bildirim)
         bh.addWidget(self.tema_dugme)
@@ -1234,21 +1241,20 @@ class AnaPencere(QtWidgets.QMainWindow):
 
     def _v3_navigate(self, hedef):
         if hedef == "parsel":
-            self._v3_active_target = "parsel"
+            self._v3_nav_sec("parsel")
             self.parsel_sorgu_ac()
-            self._v3_nav_guncelle(self.nb.currentIndex())
             return
-        self._v3_active_target = int(hedef)
         self.nb.setCurrentIndex(int(hedef))
         self._v3_nav_guncelle(int(hedef))
 
-    def _v3_nav_guncelle(self, indeks):
-        if getattr(self, "_v3_active_target", None) != "parsel":
-            self._v3_active_target = indeks
-        for dugme, hedef in getattr(self, "v3_nav_buttons", []):
+    def _v3_nav_sec(self, hedef):
+        for dugme, hedef_dugme in getattr(self, "v3_nav_buttons", []):
             dugme.blockSignals(True)
-            dugme.setChecked(hedef == indeks or hedef == getattr(self, "_v3_active_target", None))
+            dugme.setChecked(hedef_dugme == hedef)
             dugme.blockSignals(False)
+
+    def _v3_nav_guncelle(self, indeks):
+        self._v3_nav_sec(indeks)
 
     def _kisayollar(self):
         def ks(tus, fonk, baglam=Qt.ShortcutContext.WindowShortcut, ust=None):
