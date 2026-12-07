@@ -1794,11 +1794,18 @@ class KayitliParsellerHaritasi(QDialog):
         minx, maxx = min(p[0] for p in noktalar), max(p[0] for p in noktalar)
         miny, maxy = min(p[1] for p in noktalar), max(p[1] for p in noktalar)
         dx, dy = max(maxx-minx, 1e-10), max(maxy-miny, 1e-10)
+        # Yerel metre tabanlı equirectangular projeksiyon: küçük belediye/mahalle
+        # alanlarında derece koordinatlarını doğrudan çizmek yerine metreye dönüştür.
         orta_lat = (miny + maxy) / 2
-        xcarpan = max(math.cos(math.radians(orta_lat)), 0.15)
+        orta_lon = (minx + maxx) / 2
+        lat_m = 111132.0
+        lon_m = max(111320.0 * math.cos(math.radians(orta_lat)), 1000.0)
+        x_min_m, x_max_m = (minx - orta_lon) * lon_m, (maxx - orta_lon) * lon_m
+        y_min_m, y_max_m = (miny - orta_lat) * lat_m, (maxy - orta_lat) * lat_m
         genislik, yukseklik = 1200.0, 850.0
-        olcek = min(genislik / (dx * xcarpan), yukseklik / dy)
-        self._harita_projeksiyonu = (minx, maxx, miny, maxy, xcarpan, olcek)
+        olcek = min(genislik / max(x_max_m - x_min_m, 0.01),
+                    yukseklik / max(y_max_m - y_min_m, 0.01))
+        self._harita_projeksiyonu = (minx, maxx, miny, maxy, orta_lon, orta_lat, lon_m, lat_m, olcek)
         merkezler, hedefler = {}, []
         for item in self.gosterilen:
             r = item["kayit"]
@@ -1808,14 +1815,14 @@ class KayitliParsellerHaritasi(QDialog):
                 zemin, kenar = "#E7E0F7", "#7555A5"
             tum_noktalar = [p for ring in item["ringler"] for p in ring]
             for ring in item["ringler"]:
-                pol = QPolygonF([QPointF((x-minx)*xcarpan*olcek, (maxy-y)*olcek) for x, y in ring])
+                pol = QPolygonF([QPointF((x-orta_lon)*lon_m*olcek, (orta_lat-y)*lat_m*olcek) for x, y in ring])
                 oge = KayitliParselSekli(pol, r, (zemin, kenar), self.parsel_secildi, self.parsel_yakinlas)
                 self.sahne.addItem(oge)
                 self.sekil_kayitlari.append(oge)
             if tum_noktalar:
                 mx = sum(p[0] for p in tum_noktalar) / len(tum_noktalar)
                 my = sum(p[1] for p in tum_noktalar) / len(tum_noktalar)
-                merkez = QPointF((mx-minx)*xcarpan*olcek, (maxy-my)*olcek)
+                merkez = QPointF((mx-orta_lon)*lon_m*olcek, (orta_lat-my)*lat_m*olcek)
                 if r.get("_hareket_parseli"):
                     hedefler.append((r, merkez))
                 else:
@@ -1882,7 +1889,7 @@ class KayitliParsellerHaritasi(QDialog):
     def _osm_altlik_yukle(self):
         if not self._harita_projeksiyonu or (self._osm_thread is not None and self._osm_thread.isRunning()):
             return
-        minx, maxx, miny, maxy, _xc, _olcek = self._harita_projeksiyonu
+        minx, maxx, miny, maxy, _lon0, _lat0, _lon_m, _lat_m, _olcek = self._harita_projeksiyonu
         minx, maxx = max(-180.0, minx), min(180.0, maxx)
         miny, maxy = max(-85.0, miny), min(85.0, maxy)
         if maxx <= minx or maxy <= miny:
@@ -1927,17 +1934,19 @@ class KayitliParsellerHaritasi(QDialog):
             aviso = self.sahne.addText("Yol altlığı yüklenemedi. İnternet bağlantısını kontrol edin.")
             aviso.setDefaultTextColor(QColor("#A33A32")); aviso.setPos(35, 90); aviso.setZValue(30)
             return
-        minx, maxx, miny, maxy, xcarpan, olcek = self._harita_projeksiyonu
+        minx, maxx, miny, maxy, lon0, lat0, lon_m, lat_m, olcek = self._harita_projeksiyonu
         def lon(x): return x / (2 ** zoom) * 360.0 - 180.0
         def lat(y):
             n = math.pi - 2.0 * math.pi * y / (2 ** zoom)
             return math.degrees(math.atan(math.sinh(n)))
+        def scene_x(lon_deg): return (lon_deg - lon0) * lon_m * olcek
+        def scene_y(lat_deg): return (lat0 - lat_deg) * lat_m * olcek
         for (kaynak, z, x, y), veri in sonuc.items():
             if kaynak != saglayici or z != zoom: continue
             img = QImage()
             if not img.loadFromData(veri): continue
-            sol, sag = (lon(x)-minx)*xcarpan*olcek, (lon(x+1)-minx)*xcarpan*olcek
-            ust, alt = (maxy-lat(y))*olcek, (maxy-lat(y+1))*olcek
+            sol, sag = scene_x(lon(x)), scene_x(lon(x+1))
+            ust, alt = scene_y(lat(y)), scene_y(lat(y+1))
             pix = QPixmap.fromImage(img).scaled(max(1, int(abs(sag-sol))), max(1, int(abs(alt-ust))), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
             item = self.sahne.addPixmap(pix); item.setPos(min(sol,sag), min(ust,alt)); item.setZValue(-100)
         for item in getattr(self, "sekil_kayitlari", []): item.setZValue(1)
@@ -1949,7 +1958,7 @@ class KayitliParsellerHaritasi(QDialog):
 
     def _harita_isaretleri_ekle(self, olcek, orta_lat):
         """Yaklaşık metre ölçeği ve kuzey oku; çizimle birlikte dışa aktarılır."""
-        metre_basina = olcek / 110540.0
+        metre_basina = olcek  # projeksiyon artık sahne birimini doğrudan metre üzerinden hesaplar
         hedef_metre = 140.0 / max(metre_basina, 1e-12)
         taban = 10 ** math.floor(math.log10(max(hedef_metre, 1)))
         katsayi = hedef_metre / taban
