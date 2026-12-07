@@ -119,6 +119,30 @@ def test_tum_temalarda_qss_uretilir():
         assert et.tamamlayici_popup_qss(t).count("{") == et.tamamlayici_popup_qss(t).count("}")
 
 
+def test_v3_yeni_ekran_secicileri_acik_ve_koyu_temada_uretilir():
+    seciciler = (
+        "QWidget#v3GrafikKutu",
+        "QTabWidget#v3GrafikSekmeleri::pane",
+        "QTabWidget#v3ZincirDetaySekmeler::pane",
+        "QLabel#v3GrafikBilgi",
+        "QComboBox#v3GrafikDonem",
+        "QLabel#v3ZincirOzetMesaj",
+        "QLabel#v3ZincirOzetEtiket",
+        "QLabel#v3ZincirOzetDeger",
+        "QTableWidget#v3ZincirHareketTablosu",
+        "QWidget#v3KayitFiltreCubugu QCheckBox",
+        "QSpinBox#v3GecikmeEsigi",
+        "QFrame#v3KayitLejant",
+        "QLabel#v3KayitDurumSatiri",
+    )
+    for tema in (et.ACIK, et.KOYU):
+        q = et.qss_yap(tema)
+        for secici in seciciler:
+            assert secici in q, (secici, tema)
+        assert "{t[" not in q
+        assert q.count("{") == q.count("}")
+
+
 def test_durum_hapi_tum_durum_renklerinde_okunur():
     # durum renkleri açık/koyu tabana göre ek içinden gelir; hap yazısı zeminle aynı renk ailesinde ve okunaklı olmalı
     for koyu, zeminler in ((False, ["#d4f0d4", "#fff2b8", "#d3e5ff", "#ffdcb8", "#e8d6f5", "#bfe9e4", "#e5e7eb", "#fecaca"]),
