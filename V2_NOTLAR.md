@@ -165,3 +165,11 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - TKGM'nin açıkça sağlamadığı ebeveyn/çocuk bağlantısı kesinmiş gibi gösterilmez.
 - Yalnızca pencere sunumu değişti; veritabanı şeması ve sorgu akışı değişmedi.
 - Windows üzerinde görsel/çalışma testi yapılmadı.
+
+
+## V2 on sekizinci paket — Zincir gruplarında tema uyumlu görsel durumlar
+
+- Aktif, Pasif ve Belirsiz grup kutuları ayrı renkli kenarlık ve başlıklarla belirginleştirildi.
+- Açık temada yeşil/turuncu/sarı, koyu temada daha koyu ama okunaklı karşılıkları kullanılır.
+- Sadece Hareket Zinciri sekmesinin grup görünümü değişti; parsel kayıtları, veritabanı ve TKGM sorguları etkilenmedi.
+- Windows üzerinde tema/görsel test henüz yapılmadı.
