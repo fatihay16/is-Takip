@@ -2165,6 +2165,14 @@ class App(QMainWindow):
     def gorunen_satirlar(self):
         return [r for r in self.rows if self.kapalilari_goster.isChecked() or not self.kapali_mi(r)]
 
+    def filtrelenmis_satirlar(self):
+        """Ekranda gerçekten listelenen satırları, arama ve hızlı filtrelerle aynı kapsamda döndürür."""
+        try:
+            indeksler = [kayit[0] for kayit in self.model.satirlar]
+            return [self.rows[i] for i in indeksler if isinstance(i, int) and 0 <= i < len(self.rows)]
+        except (AttributeError, IndexError, TypeError):
+            return self.gorunen_satirlar()
+
     def parsel_arama_odakla(self):
         self.parsel_ara.setFocus()
         self.parsel_ara.selectAll()
@@ -2527,10 +2535,11 @@ class App(QMainWindow):
             bilgi(self, "Sorgu bitti", ("DURDURULDU: " + durdu + "\n\n" if durdu else "") + ozet)
 
     def export_excel(self):
-        if not self.rows:
-            bilgi(self, "Bilgi", "Aktarılacak kayıt yok.")
+        aktarilacaklar = self.filtrelenmis_satirlar()
+        if not aktarilacaklar:
+            bilgi(self, "Bilgi", "Mevcut filtre ve arama sonucunda aktarılacak kayıt yok.")
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Excel'e aktar", "Parsel_Sorgu_Sonuclari.xlsx", "Excel (*.xlsx)")
+        path, _ = QFileDialog.getSaveFileName(self, "Filtrelenen parselleri Excel'e aktar", "Parsel_Sorgu_Sonuclari.xlsx", "Excel (*.xlsx)")
         if not path:
             return
         if not path.lower().endswith(".xlsx"):
@@ -2540,7 +2549,7 @@ class App(QMainWindow):
         ws.title = "Sorgu Sonuçları"
         ws.append(["İl", "İlçe", "Mahalle", "Ada", "Parsel", "Parsel durumu", "Alan (m²)", "Nitelik", "Pasif ibaresi", "İşlem türü",
                    "İşlem tarihi", "Yeni parseller", "Son kontrol", "Açıklama", "Koordinatlar (Enlem, Boylam)"])
-        for r in self.gorunen_satirlar():
+        for r in aktarilacaklar:
             ws.append([r.get("il"), r.get("ilce"), r.get("mahalle"), r.get("ada"), r.get("parsel"), r.get("status"), r.get("alan"),
                        r.get("nitelik"), r.get("pasif_mesaj"), r.get("islem_turu"), r.get("islem_tarihi"),
                        (r.get("yeni_parseller") or "").replace("; ", ", "), son_kontrol_bicim(r.get("updated")),
@@ -2555,7 +2564,7 @@ class App(QMainWindow):
         ws.auto_filter.ref = ws.dimensions
         devam_ws = wb.create_sheet("Parsel Hareket Zinciri")
         devam_ws.append(["Kaynak İl", "Kaynak İlçe", "Kaynak Mahalle", "Başlangıç Ada", "Başlangıç Parsel", "İşlem Türü", "İşlem Tarihi", "Alt Ada", "Alt Parsel", "Durum", "Alan (m²)", "Nitelik", "Koordinatlar (Enlem, Boylam)"])
-        for kaynak in self.gorunen_satirlar():
+        for kaynak in aktarilacaklar:
             try:
                 altlar = json.loads(kaynak.get("devam_parseller") or "[]")
             except (TypeError, ValueError):
@@ -2573,7 +2582,7 @@ class App(QMainWindow):
         devam_ws.freeze_panes = "A2"
         devam_ws.auto_filter.ref = devam_ws.dimensions
         wb.save(path)
-        bilgi(self, "Tamamlandı", "Excel sonuç dosyası oluşturuldu. Parsel hareket zinciri (pasif ara ve aktif son parseller) ayrı sayfaya eklendi.")
+        bilgi(self, "Tamamlandı", f"{len(aktarilacaklar)} parsel Excel dosyasına aktarıldı. Hareket zinciri ayrı sayfaya eklendi.")
 
 
 if __name__ == "__main__":
