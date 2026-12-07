@@ -1072,8 +1072,11 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         # --- arama + düğmeler + menüler
         ust = AkisDuzeni()
+        ust.setObjectName("v3KayitAracCubugu")
         self._ust_akisi = ust
         self.ara = AraKutu()
+        self.ara.setObjectName("v3KayitArama")
+        self.ara.setMinimumHeight(36)
         self.ara.setMinimumWidth(230)
         self.ara.setClearButtonEnabled(True)
         self.ara_ikon_eylem = self.ara.addAction(ikon_ata("search", boyut=16), QtWidgets.QLineEdit.ActionPosition.LeadingPosition)
@@ -1142,8 +1145,11 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         # --- görünüm + liste filtreleri
         f2 = AkisDuzeni()
+        f2.setObjectName("v3KayitFiltreCubugu")
         self._filtre_akisi = f2
         self.gorunum = QtWidgets.QComboBox()
+        self.gorunum.setObjectName("v3KayitGorunum")
+        self.gorunum.setMinimumHeight(36)
         self.gorunum.addItems(ek.GORUNUMLER)
         self.gorunum.setMinimumWidth(230)
         self.gorunum.activated.connect(lambda _: self.degis())
@@ -1161,6 +1167,7 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         # --- tarih aralığı + gecikme + kayıtlı filtreler
         self.ta = TarihAraligi(self.degis)
+        self.ta.setObjectName("v3KayitTarihFiltreleri")
         self.gecik = QtWidgets.QCheckBox("Geciken işler")
         self.gecik.toggled.connect(lambda _: self.degis())
         self.esik_kutu = QtWidgets.QSpinBox()
@@ -1182,6 +1189,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- tablo + detay paneli
         self.model = KayitModel(self)
         self.tablo = QtWidgets.QTableView()
+        self.tablo.setObjectName("v3KayitTablosu")
         self.tablo.setModel(self.model)
         self.delegate = HucreDelegate(self)
         self.tablo.setItemDelegate(self.delegate)
@@ -1210,6 +1218,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tablo.viewport().installEventFilter(self)
 
         self.menu = QtWidgets.QMenu(self)
+        self.menu.setObjectName("v3KayitSagTikMenusu")
         self._eylem(self.menu, "Bu hücreyi düzenle (F2)", self.f2)
         self._eylem(self.menu, "Satırı formda düzenle", self.duzenle)
         self._eylem(self.menu, "Seçili satırları toplu güncelle...", self.toplu)
