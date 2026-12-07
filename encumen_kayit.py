@@ -416,18 +416,17 @@ def fen_ara_sorgu(mahalle, ada, parsel):
     """Mahalle/ada/parsel ile arar; parsel ESKİ ya da YENİ olarak geçen tüm fen işlemlerini ('rol' ile) döndürür.
     Ada boşsa ada gözetmez ('0' = adasız parsel). Mahalle boşsa tüm mahalleler."""
     mahalle, ada, parsel = (mahalle or "").strip(), (ada or "").strip(), (parsel or "").strip()
-    if not (mahalle or ada or parsel):
-        return []
     if ada or parsel:
         kosul, arg = [], []
         if ada:
-            kosul.append("ada=?")
-            arg.append(ada)
+            kosul.append("ada LIKE ?")
+            arg.append("%" + ada + "%")
         if parsel:
-            kosul.append("parsel=?")
-            arg.append(parsel)
+            kosul.append("parsel LIKE ?")
+            arg.append("%" + parsel + "%")
         vurgu = q("SELECT DISTINCT islem_id, rol FROM fen_parsel WHERE " + " AND ".join(kosul), arg)
     else:
+        # Filtreler boşsa Fen Klasörü'ndeki mevcut tüm kayıtları getir.
         vurgu = [(r[0], "") for r in q("SELECT id FROM fen_islem")]
     out = []
     for iid, rol in vurgu:
