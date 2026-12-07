@@ -1379,14 +1379,14 @@ class Detay(QDialog):
             ly.addWidget(QLabel("Hareket kaydı alınamadı."), 0, Qt.AlignmentFlag.AlignHCenter)
 
     def _zaman_cizelgesi(self):
-        """Parsel hareketlerini tarih bilgisi varsa kronolojik, yoksa kaynak sırasıyla kartlar halinde gösterir."""
+        """Parsel hareketlerini tarih filtresi ve kronolojik kartlarla gösterir."""
         kayitlar = self.zaman_cizelgesi_kayitlari()
         if not kayitlar:
             kayitlar = [{"no": parsel_kimligi(self.row.get("ada"), self.row.get("parsel")),
                          "durum": self.row.get("status") or "Belirsiz",
                          "aciklama": self.row.get("pasif_mesaj") or self.row.get("detail") or "Kayıtlı hareket detayı bulunmuyor."}]
+
         def tarih_oku(kayit):
-            # Önce ayrı tarih alanlarını, sonra TKGM açıklamasının içine gömülü tarihi dene.
             for alan in ("islem_tarihi", "tarih", "date", "created_at", "updated",
                          "aciklama", "pasif_mesaj", "islem_turu"):
                 deger = str(kayit.get(alan) or "").strip()
@@ -1394,7 +1394,7 @@ class Detay(QDialog):
                     continue
                 adaylar = [deger]
                 if alan in ("aciklama", "pasif_mesaj", "islem_turu"):
-                    eslesme = re.search(r"(?<!\d)(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})(?!\d)", deger)
+                    eslesme = re.search(r"(?<!\\d)(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})(?!\\d)", deger)
                     if eslesme:
                         adaylar.insert(0, eslesme.group(1))
                 for aday in adaylar:
@@ -1408,63 +1408,122 @@ class Detay(QDialog):
                             except ValueError:
                                 pass
             return None
-        tarihler = [tarih_oku(k) for k in kayitlar]
-        if any(t is not None for t in tarihler):
-            kayitlar = [x for _, x in sorted(enumerate(kayitlar),
-                       key=lambda ik: (tarih_oku(ik[1]) is None,
-                                       (tarih_oku(ik[1]).replace(tzinfo=None) if tarih_oku(ik[1]) else datetime.max),
-                                       ik[0]))]
-        govde = QWidget()
-        govde_ly = QVBoxLayout(govde)
-        govde_ly.setContentsMargins(18, 16, 18, 16)
-        govde_ly.setSpacing(10)
-        for sira, kayit in enumerate(kayitlar, 1):
-            durum = str(kayit.get("durum") or "Belirsiz")
-            koyu_tema = QColor(self.pal["cv_bg"]).lightness() < 115
-            if durum == "Aktif":
-                arka, on = (("#203B2C", "#D9F5E2") if koyu_tema else ("#E5F4E8", "#245C35"))
-            elif durum == "Pasif":
-                arka, on = (("#49301E", "#FFE5C9") if koyu_tema else ("#FCE9DC", "#85451F"))
-            else:
-                arka, on = (("#303846", "#E3EAF3") if koyu_tema else ("#EEF1F5", "#3D4A59"))
-            kart = QFrame()
-            kart.setFrameShape(QFrame.Shape.StyledPanel)
-            kart.setStyleSheet(f"QFrame {{ background:{arka}; border:1px solid #C8CED6; border-left:5px solid {on}; border-radius:7px; }}")
-            kart_ly = QVBoxLayout(kart)
-            kart_ly.setContentsMargins(12, 9, 12, 9)
-            no = str(kayit.get("no") or kayit.get("parsel") or "Parsel bilgisi yok")
-            bas = QLabel(f"{sira}.  {no}   •   {durum}")
-            bas.setStyleSheet(f"font-weight:700;color:{on};border:0;background:transparent;")
-            kart_ly.addWidget(bas)
-            tarih = tarih_oku(kayit)
-            tarih_metni = tarih.strftime("%d/%m/%Y %H:%M" if tarih and (tarih.hour or tarih.minute) else "%d/%m/%Y") if tarih else "Tarih bilgisi kayıtta yok"
-            tarih_lbl = QLabel(tarih_metni)
-            tarih_lbl.setStyleSheet("color:#586575;border:0;background:transparent;font-size:9pt;")
-            tarih_lbl.setStyleSheet(f"color:{on};opacity:0.9;border:0;background:transparent;font-size:9pt;")
-            kart_ly.addWidget(tarih_lbl)
-            tur = str(kayit.get("islem_turu") or "").strip()
-            if not tur:
-                kaynak_metin = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "")
-                _, tur = islem_ayikla_genis(kaynak_metin) if kaynak_metin else ("", "")
-            if tur:
-                tur_lbl = QLabel(f"İŞLEM: {tur}")
-                tur_lbl.setStyleSheet(
-                    f"color:{on};background:transparent;border:1px solid {on};"
-                    "border-radius:9px;padding:3px 8px;font-weight:600;font-size:8pt;"
-                )
-                kart_ly.addWidget(tur_lbl, 0, Qt.AlignmentFlag.AlignLeft)
-            aciklama = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "Ek açıklama bulunmuyor.")
-            aciklama_lbl = QLabel(aciklama)
-            aciklama_lbl.setWordWrap(True)
-            aciklama_lbl.setStyleSheet(f"color:{on};border:0;background:transparent;")
-            kart_ly.addWidget(aciklama_lbl)
-            govde_ly.addWidget(kart)
-        govde_ly.addStretch(1)
+
+        ly = QVBoxLayout(self.zaman_tab)
+        filtre = QHBoxLayout()
+        filtre.addWidget(QLabel("Başlangıç:"))
+        baslangic = QLineEdit()
+        baslangic.setPlaceholderText("GG/AA/YYYY")
+        baslangic.setMaximumWidth(115)
+        filtre.addWidget(baslangic)
+        filtre.addWidget(QLabel("Bitiş:"))
+        bitis = QLineEdit()
+        bitis.setPlaceholderText("GG/AA/YYYY")
+        bitis.setMaximumWidth(115)
+        filtre.addWidget(bitis)
+        uygula = QPushButton("Filtrele")
+        temizle = QPushButton("Temizle")
+        filtre.addWidget(uygula)
+        filtre.addWidget(temizle)
+        filtre.addStretch(1)
+        ly.addLayout(filtre)
+        bilgi = QLabel("Tarih aralığı boş bırakılırsa tüm hareketler gösterilir. Tarihi olmayan kayıtlar filtre açıkken gösterilmez.")
+        bilgi.setWordWrap(True)
+        ly.addWidget(bilgi)
         kaydirma = QScrollArea()
         kaydirma.setWidgetResizable(True)
-        kaydirma.setWidget(govde)
-        ly = QVBoxLayout(self.zaman_tab)
-        ly.addWidget(kaydirma)
+        ly.addWidget(kaydirma, 1)
+
+        def tarih_girdisi(metin):
+            metin = metin.strip()
+            if not metin:
+                return None
+            for bicim in ("%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(metin, bicim)
+                except ValueError:
+                    pass
+            raise ValueError("Tarihleri GG/AA/YYYY biçiminde girin.")
+
+        def ciz():
+            try:
+                ilk = tarih_girdisi(baslangic.text())
+                son = tarih_girdisi(bitis.text())
+                if ilk and son and ilk > son:
+                    raise ValueError("Başlangıç tarihi bitiş tarihinden sonra olamaz.")
+            except ValueError as hata:
+                QMessageBox.warning(self, "Tarih filtresi", str(hata))
+                return
+            secilen = []
+            for sira, kayit in enumerate(kayitlar):
+                tarih = tarih_oku(kayit)
+                if ilk or son:
+                    if tarih is None:
+                        continue
+                    gun = tarih.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+                    if ilk and gun < ilk:
+                        continue
+                    if son and gun > son:
+                        continue
+                secilen.append((sira, kayit, tarih))
+            if any(x[2] is not None for x in secilen):
+                secilen.sort(key=lambda x: (x[2] is None,
+                                            x[2].replace(tzinfo=None) if x[2] else datetime.max,
+                                            x[0]))
+            govde = QWidget()
+            govde_ly = QVBoxLayout(govde)
+            govde_ly.setContentsMargins(18, 16, 18, 16)
+            govde_ly.setSpacing(10)
+            sayac = QLabel(f"Gösterilen hareket: {len(secilen)} / {len(kayitlar)}")
+            sayac.setStyleSheet("font-weight:600;padding:4px;")
+            govde_ly.addWidget(sayac)
+            koyu_tema = QColor(self.pal["cv_bg"]).lightness() < 115
+            for sira, kayit, tarih in secilen:
+                durum = str(kayit.get("durum") or "Belirsiz")
+                if durum == "Aktif":
+                    arka, on = (("#203B2C", "#D9F5E2") if koyu_tema else ("#E5F4E8", "#245C35"))
+                elif durum == "Pasif":
+                    arka, on = (("#49301E", "#FFE5C9") if koyu_tema else ("#FCE9DC", "#85451F"))
+                else:
+                    arka, on = (("#303846", "#E3EAF3") if koyu_tema else ("#EEF1F5", "#3D4A59"))
+                kart = QFrame()
+                kart.setFrameShape(QFrame.Shape.StyledPanel)
+                kart.setStyleSheet(f"QFrame {{ background:{arka}; border:1px solid #C8CED6; border-left:5px solid {on}; border-radius:7px; }}")
+                kart_ly = QVBoxLayout(kart)
+                kart_ly.setContentsMargins(12, 9, 12, 9)
+                no = str(kayit.get("no") or kayit.get("parsel") or "Parsel bilgisi yok")
+                bas = QLabel(f"{len([x for x in secilen if x[0] <= sira])}.  {no}   •   {durum}")
+                bas.setStyleSheet(f"font-weight:700;color:{on};border:0;background:transparent;")
+                kart_ly.addWidget(bas)
+                tarih_metni = tarih.strftime("%d/%m/%Y %H:%M" if tarih and (tarih.hour or tarih.minute) else "%d/%m/%Y") if tarih else "Tarih bilgisi kayıtta yok"
+                tarih_lbl = QLabel(tarih_metni)
+                tarih_lbl.setStyleSheet(f"color:{on};border:0;background:transparent;font-size:9pt;")
+                kart_ly.addWidget(tarih_lbl)
+                tur = str(kayit.get("islem_turu") or "").strip()
+                if not tur:
+                    kaynak_metin = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "")
+                    _, tur = islem_ayikla_genis(kaynak_metin) if kaynak_metin else ("", "")
+                if tur:
+                    tur_lbl = QLabel(f"İŞLEM: {tur}")
+                    tur_lbl.setStyleSheet(f"color:{on};background:transparent;border:1px solid {on};border-radius:9px;padding:3px 8px;font-weight:600;font-size:8pt;")
+                    kart_ly.addWidget(tur_lbl, 0, Qt.AlignmentFlag.AlignLeft)
+                aciklama = str(kayit.get("aciklama") or kayit.get("pasif_mesaj") or "Ek açıklama bulunmuyor.")
+                aciklama_lbl = QLabel(aciklama)
+                aciklama_lbl.setWordWrap(True)
+                aciklama_lbl.setStyleSheet(f"color:{on};border:0;background:transparent;")
+                kart_ly.addWidget(aciklama_lbl)
+                govde_ly.addWidget(kart)
+            if not secilen:
+                govde_ly.addWidget(QLabel("Seçilen tarih aralığında hareket bulunamadı."))
+            govde_ly.addStretch(1)
+            eski = kaydirma.takeWidget()
+            if eski is not None:
+                eski.deleteLater()
+            kaydirma.setWidget(govde)
+
+        uygula.clicked.connect(ciz)
+        temizle.clicked.connect(lambda: (baslangic.clear(), bitis.clear(), ciz()))
+        ciz()
 
     def _grafik(self):
         ly = QVBoxLayout(self.grafik_tab)
