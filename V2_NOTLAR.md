@@ -99,3 +99,10 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - "Tüm sütunları göster" tercihi sıfırlar ve sonraki açılışta tüm sütunlar görünür.
 - Mevcut veritabanı şeması değiştirilmedi; yalnızca var olan ayar tablosu kullanıldı.
 - Kod GitHub'a işlendi; Windows/PySide6 çalıştırma testi bu oturumda yapılamadı.
+
+
+## V2 onuncu paket — Aramaya hızlı erişim
+
+- Ctrl+F, Parsel Sorgu arama alanına odaklanır ve mevcut metni seçer.
+- Filtreyi temizle komutu, arama metninin kayıtlı tercihini de boşaltır; böylece eski arama sonraki açılışta geri gelmez.
+- Kod GitHub'a işlendi; masaüstü arayüz testi bu oturumda yapılamadı.
