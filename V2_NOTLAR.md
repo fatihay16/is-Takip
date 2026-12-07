@@ -127,3 +127,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Kayıtlı hareket yoksa seçili parselin mevcut durumu ve eldeki açıklama gösterilir.
 - Görünüm salt okunurdur; TKGM'ye yeni istek göndermez ve veritabanını değiştirmez.
 - Kod GitHub V2 dalına işlendi; Windows/PySide6 üzerinde görsel ve gerçek veri testi bu oturumda yapılamadı.
+
+
+## V2 on üçüncü paket — Zaman çizelgesinde açıklamadan tarih çözümleme
+
+- TKGM hareket kayıtlarında tarih ayrı bir alanda bulunmuyorsa, açıklama metninin içindeki `20/10/2026 Tarihli ...` benzeri tarih de artık okunur.
+- Nokta, eğik çizgi ve kısa çizgiyle yazılmış gün/ay/yıl biçimleri desteklenir.
+- Tarih bulunmayan kayıtlar yine listenin sonuna alınır; tarih uydurulmaz.
+- Yalnızca görüntüleme/sıralama davranışı değişti; veritabanı ve TKGM istek akışı etkilenmez.
+- Kod GitHub V2 dalına işlendi. Gerçek TKGM kayıtlarıyla Windows/PySide6 görsel testi bu oturumda yapılamadı.
