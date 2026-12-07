@@ -742,6 +742,125 @@ QLabel#v3FenEtiket, QLabel#v3FenBilgi {{
 QLineEdit#v3FenMahalle, QLineEdit#v3FenAda, QLineEdit#v3FenParsel {{
     min-height:29px; padding:6px 10px;
 }}
+
+/* ---- V3 premium ortak arayüz standardı: tüm modüller ve diyaloglar */
+QMainWindow, QDialog {{
+    background:{t['BG']}; color:{t['METIN']};
+}}
+QDialog {{
+    border:1px solid {t['KENAR']};
+}}
+QGroupBox {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:13px;
+    margin-top:14px; padding:16px 12px 12px 12px;
+    font-weight:700;
+}}
+QGroupBox::title {{
+    subcontrol-origin:margin; left:14px; padding:0 7px;
+    color:{t['VURGU_K']}; background:{t['BG']};
+}}
+QPushButton {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:7px 13px; min-height:30px; font-weight:600;
+}}
+QPushButton:hover {{
+    background:{t['BASLIK']}; border-color:{t['VURGU']};
+}}
+QPushButton:pressed {{
+    background:{t['VURGU']}; color:#FFFFFF;
+}}
+QPushButton:disabled {{
+    color:{t['SOLUK']}; background:{t['BG']}; border-color:{t['KENAR']};
+}}
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QDateTimeEdit {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:7px 10px; selection-background-color:{t['VURGU']};
+    selection-color:#FFFFFF; min-height:25px;
+}}
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus,
+QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QDateTimeEdit:focus {{
+    border:1px solid {t['VURGU']};
+}}
+QComboBox::drop-down {{ border:0; width:25px; }}
+QComboBox QAbstractItemView {{
+    background:{t['KART']}; color:{t['METIN']};
+    selection-background-color:{t['VURGU']}; selection-color:#FFFFFF;
+    border:1px solid {t['KENAR']}; padding:5px;
+}}
+QMenu {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:9px; padding:5px;
+}}
+QMenu::item {{ padding:8px 24px; border-radius:5px; }}
+QMenu::item:selected {{ background:{t['VURGU']}; color:#FFFFFF; }}
+QTabWidget::pane {{
+    border:1px solid {t['KENAR']}; border-radius:10px; top:-1px;
+    background:{t['KART']};
+}}
+QTabBar::tab {{
+    background:{t['BASLIK']}; color:{t['SOLUK']};
+    padding:9px 15px; margin-right:4px;
+    border:1px solid {t['KENAR']}; border-bottom:0;
+    border-top-left-radius:8px; border-top-right-radius:8px;
+    font-weight:600;
+}}
+QTabBar::tab:selected {{
+    background:{t['KART']}; color:{t['VURGU_K']};
+    border-color:{t['VURGU']}; border-bottom:2px solid {t['VURGU']};
+}}
+QTableWidget, QTableView, QTreeWidget, QTreeView {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:11px;
+    gridline-color:{t['KENAR']}; alternate-background-color:{t['BASLIK']};
+    selection-background-color:{t['VURGU']}; selection-color:#FFFFFF;
+    outline:0; padding:3px;
+}}
+QTableWidget::item, QTableView::item, QTreeWidget::item, QTreeView::item {{
+    padding:7px 8px; border-bottom:1px solid {t['KENAR']};
+}}
+QTableWidget::item:selected, QTableView::item:selected,
+QTreeWidget::item:selected, QTreeView::item:selected {{
+    background:{t['VURGU']}; color:#FFFFFF;
+}}
+QHeaderView::section {{
+    background:{t['BASLIK']}; color:{t['METIN']};
+    padding:10px 9px; min-height:32px;
+    border:0; border-bottom:2px solid {t['KENAR']};
+    font-weight:700;
+}}
+QCheckBox, QRadioButton {{ color:{t['METIN']}; spacing:8px; padding:3px; }}
+QCheckBox::indicator, QRadioButton::indicator {{ width:17px; height:17px; }}
+QProgressBar {{
+    background:{t['BASLIK']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:6px;
+    text-align:center; min-height:12px;
+}}
+QProgressBar::chunk {{ background:{t['VURGU']}; border-radius:5px; }}
+QLabel#v3PageTitle {{ color:{t['METIN']}; font-size:19pt; font-weight:750; }}
+QLabel#v3PageSubtitle {{ color:{t['SOLUK']}; font-size:9.5pt; }}
+QFrame#v3ParselHero {{
+    background:{t['BASLIK']}; border:1px solid {t['KENAR']};
+    border-left:5px solid {t['VURGU']}; border-radius:13px;
+}}
+QLabel#v3ParselHeroTitle {{ color:{t['METIN']}; font-size:17pt; font-weight:750; }}
+QLabel#v3ParselHeroSub {{ color:{t['SOLUK']}; font-size:9pt; }}
+QLabel#v3ParselSayac {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:10px;
+    padding:9px 13px; font-weight:700;
+}}
+QFrame#v3ParselDetayPanel {{
+    background:{t['BASLIK']}; border:1px solid {t['KENAR']}; border-radius:13px;
+}}
+QTableView#v3ParselTablo::item:selected {{
+    background:#1769D2; color:#FFFFFF;
+}}
+QTableView#v3ParselTablo QHeaderView::section {{
+    padding:11px 8px; font-weight:750;
+}}
 """
 
 
