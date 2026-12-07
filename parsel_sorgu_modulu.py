@@ -1309,12 +1309,14 @@ class Detay(QDialog):
         self.tahmin = self.birlesen_tahmin()
         parsel_baslik = (f"{row['ada']} ada {row['parsel']} parsel" if str(row.get("ada") or "").strip() not in ("", "0")
                          else f"{row['parsel']} parsel")
-        self.setWindowTitle(f"{parsel_baslik} hareket listesi")
+        mahalle_adi = str(row.get("mahalle") or row.get("tkgm_mahalle") or "").strip()
+        pencere_baslik = f"{mahalle_adi} Mahallesi - {parsel_baslik} hareket listesi" if mahalle_adi else f"{parsel_baslik} hareket listesi"
+        self.setWindowTitle(pencere_baslik)
         self.resize(900, 560)
         ana = QVBoxLayout(self)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
-        baslik = QLabel(f"{parsel_baslik} hareket listesi")
+        baslik = QLabel(pencere_baslik)
         baslik.setStyleSheet(f"background:{self.pal['ust_bant']};color:white;font:15pt 'Segoe UI';padding:12px 16px;")
         ana.addWidget(baslik)
         self.nb = QTabWidget()
@@ -1528,11 +1530,12 @@ class Detay(QDialog):
         tablo.setWordWrap(True)
         tablo.setSortingEnabled(False)
         koyu = QColor(self.pal.get("cv_bg", "#FFFFFF")).lightness() < 115
+        # Zaman çizelgesindeki belirgin kart renklerine yakın, tüm satıra uygulanan güçlü tonlar.
         renkler = {
-            "Aktif": ("#203B2C", "#D9F5E2") if koyu else ("#E5F4E8", "#245C35"),
-            "Pasif": ("#49301E", "#FFE5C9") if koyu else ("#FCE9DC", "#85451F"),
-            "Belirsiz": ("#303846", "#E3EAF3") if koyu else ("#EEF1F5", "#3D4A59"),
-            "Pasif*": ("#49301E", "#FFE5C9") if koyu else ("#FCE9DC", "#85451F")
+            "Aktif": ("#174B32", "#E5FFF0") if koyu else ("#C9F0D5", "#174D2D"),
+            "Pasif": ("#653719", "#FFF0DD") if koyu else ("#FFD8B8", "#71370F"),
+            "Belirsiz": ("#3B4658", "#F0F4FA") if koyu else ("#DCE3ED", "#344256"),
+            "Pasif*": ("#653719", "#FFF0DD") if koyu else ("#FFD8B8", "#71370F")
         }
         for i, kayit in enumerate(kayitlar):
             degerler = [
@@ -1552,9 +1555,11 @@ class Detay(QDialog):
                 oge.setForeground(QBrush(QColor(on)))
                 if j in (0, 1, 2, 4, 5):
                     oge.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if j == 1:
+                if j in (0, 1):
                     font = oge.font()
                     font.setBold(True)
+                    if j == 1:
+                        font.setPointSize(font.pointSize() + 1)
                     oge.setFont(font)
                 tablo.setItem(i, j, oge)
             tablo.setRowHeight(i, 42)
