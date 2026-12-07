@@ -221,3 +221,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - İş kaydından tahmin edilen ancak TKGM'de ayrıca sorgulanmamış parseller "Pasif*" olarak işaretlenir.
 - Kök parselin kayıtlı alan/nitelik/işlem bilgileri ve zincir alt parsellerin mevcut verileri tek listede birleştirilir.
 - Veritabanı şeması ve TKGM sorgu akışı değiştirilmedi. Windows/PySide6 üzerinde görsel ve gerçek veri testi henüz yapılmadı.
+
+
+## V2 yirmi dördüncü paket — Mahalle başlığı ve belirgin durum renkleri
+
+- Parsel hareket penceresinin başlığına kayıtlı mahalle adı eklendi: "Mahalle Mahallesi - 167 ada 8 parsel hareket listesi" biçiminde.
+- Üst başlık bandında da aynı mahalle/parsel bilgisi gösterilir.
+- Birleşik Parsel Hareketleri tablosunda aktif ve pasif satır renkleri, zaman çizelgesindeki kart tasarımına yakın daha doygun ve belirgin tonlarla güçlendirildi.
+- Durum ve parsel numarası kalın yazılır; durum metni biraz daha büyük gösterilir.
+- Değişiklik yalnızca V2 dalındadır. Windows/PySide6 üzerinde görsel test henüz yapılmadı.
