@@ -1319,13 +1319,11 @@ class Detay(QDialog):
         ana.addWidget(baslik)
         self.nb = QTabWidget()
         ana.addWidget(self.nb, 1)
-        self.ozet_tab, self.tablo_tab, self.grafik_tab, self.ham_tab, self.devam_tab = (QWidget() for _ in range(5))
-        self.zaman_tab = QWidget()
+        self.ozet_tab, self.tablo_tab, self.grafik_tab, self.ham_tab = (QWidget() for _ in range(4))
         self.harita_tab = QWidget()
         for f, ad in ((self.ozet_tab, "Özet"), (self.harita_tab, "Parsel Haritası"),
-                      (self.zaman_tab, "Zaman Çizelgesi"), (self.tablo_tab, "Hareket Tablosu"),
-                      (self.grafik_tab, "Grafik"), (self.devam_tab, "Hareket Zinciri"),
-                      (self.ham_tab, "Ham veri")):
+                      (self.tablo_tab, "Parsel Hareketleri"),
+                      (self.grafik_tab, "Grafik"), (self.ham_tab, "Ham veri")):
             self.nb.addTab(f, ad)
         self.satirlar = []
         self.devamlar = []
@@ -1339,10 +1337,8 @@ class Detay(QDialog):
             pass
         self._ozet()
         self._harita()
-        self._zaman_cizelgesi()
         self._tablo()
         self._grafik()
-        self._devam()
         self._ham()
 
     def birlesen_tahmin(self):
@@ -1484,13 +1480,99 @@ class Detay(QDialog):
                       and no != parsel_kimligi(self.row.get("ada"), self.row.get("parsel")))
 
     def _tablo(self):
+        """Kök parseli ve hareket zincirini tek, durum renkli tabloda birleştirir."""
         hareketler = self.tum_hareket_satirlari()
-        satirlar = [((s.get("aciklama") or "-", s.get("durum"), s.get("no")), s.get("durum") == "Pasif") for s in hareketler]
-        satirlar += [(("İş kaydında yazılı; sorgulanmadı — tevhitle birleşmiş sayıldı", "Pasif*", no), True) for no in self.tahmin]
+        by_no = {str(x.get("no") or "").strip(): dict(x) for x in hareketler if str(x.get("no") or "").strip()}
+        kok = parsel_kimligi(self.row.get("ada"), self.row.get("parsel"))
+        kok_kayit = dict(by_no.get(kok, {}))
+        kok_kayit.update({
+            "no": kok,
+            "durum": self.row.get("status") or kok_kayit.get("durum") or "Belirsiz",
+            "alan": self.row.get("alan") or "",
+            "nitelik": self.row.get("nitelik") or "",
+            "islem_turu": self.row.get("islem_turu") or kok_kayit.get("islem_turu") or "",
+            "islem_tarihi": self.row.get("islem_tarihi") or kok_kayit.get("islem_tarihi") or "",
+            "aciklama": self.row.get("pasif_mesaj") or kok_kayit.get("aciklama") or self.row.get("detail") or ""
+        })
+        kayitlar = [kok_kayit]
+        for parca in self.devamlar:
+            no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
+            if not no:
+                continue
+            hareket = dict(by_no.get(no, {}))
+            hareket.update({
+                "no": no,
+                "durum": parca.get("durum") or hareket.get("durum") or "Belirsiz",
+                "alan": parca.get("alan") or "",
+                "nitelik": parca.get("nitelik") or "",
+                "islem_turu": parca.get("islem_turu") or hareket.get("islem_turu") or "",
+                "islem_tarihi": parca.get("islem_tarihi") or hareket.get("islem_tarihi") or "",
+                "aciklama": parca.get("pasif_mesaj") or hareket.get("aciklama") or ""
+            })
+            if no != kok:
+                kayitlar.append(hareket)
+        bilinen = {x["no"] for x in kayitlar}
+        for no in self.tahmin:
+            if no not in bilinen:
+                kayitlar.append({"no": no, "durum": "Pasif*", "alan": "", "nitelik": "",
+                                 "islem_turu": "Tevhit varsayımı", "islem_tarihi": "",
+                                 "aciklama": "İş kaydında yazılı; TKGM'de ayrıca sorgulanmadı."})
+
+        tablo = QTableWidget(len(kayitlar), 7, self.tablo_tab)
+        tablo.setHorizontalHeaderLabels(["Ada / Parsel", "Durum", "Alan (m²)", "Nitelik",
+                                         "İşlem Türü", "İşlem Tarihi", "Açıklama"])
+        tablo.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        tablo.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        tablo.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        tablo.setAlternatingRowColors(False)
+        tablo.setWordWrap(True)
+        tablo.setSortingEnabled(False)
+        koyu = QColor(self.pal.get("cv_bg", "#FFFFFF")).lightness() < 115
+        renkler = {
+            "Aktif": ("#203B2C", "#D9F5E2") if koyu else ("#E5F4E8", "#245C35"),
+            "Pasif": ("#49301E", "#FFE5C9") if koyu else ("#FCE9DC", "#85451F"),
+            "Belirsiz": ("#303846", "#E3EAF3") if koyu else ("#EEF1F5", "#3D4A59"),
+            "Pasif*": ("#49301E", "#FFE5C9") if koyu else ("#FCE9DC", "#85451F")
+        }
+        for i, kayit in enumerate(kayitlar):
+            degerler = [
+                str(kayit.get("no") or "-"),
+                str(kayit.get("durum") or "Belirsiz"),
+                str(kayit.get("alan") or "-"),
+                str(kayit.get("nitelik") or "-"),
+                str(kayit.get("islem_turu") or "-"),
+                str(kayit.get("islem_tarihi") or "-"),
+                str(kayit.get("aciklama") or "-")
+            ]
+            durum = degerler[1]
+            arka, on = renkler.get(durum, renkler["Belirsiz"])
+            for j, deger in enumerate(degerler):
+                oge = QTableWidgetItem(deger)
+                oge.setBackground(QBrush(QColor(arka)))
+                oge.setForeground(QBrush(QColor(on)))
+                if j in (0, 1, 2, 4, 5):
+                    oge.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if j == 1:
+                    font = oge.font()
+                    font.setBold(True)
+                    oge.setFont(font)
+                tablo.setItem(i, j, oge)
+            tablo.setRowHeight(i, 42)
+        baslik = tablo.horizontalHeader()
+        baslik.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        baslik.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        tablo.verticalHeader().setVisible(False)
         ly = QVBoxLayout(self.tablo_tab)
-        ly.addWidget(_tablo_yap(["Açıklama / İşlem", "Son Durum", "Taşınmaz No"], [380, 90, 120], satirlar, self.pal["pasif_satir_fg"]))
-        if not hareketler:
-            ly.addWidget(QLabel("Hareket kaydı alınamadı."), 0, Qt.AlignmentFlag.AlignHCenter)
+        ly.setContentsMargins(8, 8, 8, 8)
+        aciklama = QLabel("Aktif parseller yeşil, pasif parseller turuncu, belirsiz kayıtlar gri renkle gösterilir. Pasif* satırlar iş kaydından çıkarılmış tahmini bağlantılardır.")
+        aciklama.setWordWrap(True)
+        ly.addWidget(aciklama)
+        ly.addWidget(tablo, 1)
 
     def _harita(self):
         ly = QVBoxLayout(self.harita_tab)
