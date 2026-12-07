@@ -1,0 +1,39 @@
+name: V3 teknik kontrol
+
+on:
+  push:
+    branches:
+      - is-takip-v3
+  pull_request:
+    branches:
+      - is-takip-v3
+  workflow_dispatch:
+
+jobs:
+  python-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıkları kur
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Sözdizimi kontrolü
+        run: |
+          python -m py_compile encumen_kayit.py encumen_qt.py encumen_qt_pencereler.py encumen_qt_sekmeler.py encumen_tema.py parsel_sorgu_modulu.py parsel_baslat.py
+
+      - name: Güvenli regresyon testleri
+        run: |
+          python -m pytest -q test_liste_sira.py test_parsel_sozlesme.py test_tema.py
