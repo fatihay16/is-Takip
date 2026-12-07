@@ -201,3 +201,12 @@ Kod GitHub'a işlendi. Bu ortamda Windows/PySide6 masaüstü arayüzünü çalı
 - Başlangıç/bitiş sırası doğrulanır; hatalı tarih için uyarı verilir.
 - Gösterilen/toplam hareket sayısı ve filtreyi temizleme düğmesi eklendi.
 - Yeni TKGM sorgusu ve veritabanı yazımı yoktur. Windows üzerinde çalışma testi henüz yapılmadı.
+
+
+## V2 yirmi ikinci paket — Hareket zinciri haritası
+
+- Parsel Haritası sekmesi artık başlangıç parselinin yanı sıra kayıtlı hareket zincirindeki alt parsellerin geometrilerini de aynı çizim alanında gösterir.
+- Başlangıç parseli ve alt parseller farklı renklerle çizilir; parsel numaraları şekillerin yanında etiketlenir.
+- Yeni TKGM isteği gönderilmez; yalnızca mevcut kayıtlı geometri kullanılır.
+- Önceki sürümde alt parsellerin geometri bilgisi kaydedilmediğinden, bu güncellemeden önce sorgulanmış zincir kayıtlarında geometri eksik olabilir. Güncellemeden sonra yeniden sorgulanan kayıtlar geometriyi saklar.
+- Veritabanı şeması değiştirilmedi. Windows/PySide6 üzerinde gerçek veri ve görsel çalışma testi henüz yapılmadı.
