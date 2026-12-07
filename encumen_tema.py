@@ -343,6 +343,29 @@ QHeaderView::section:hover {{ background:{t['BHOV']}; }}
 QTableCornerButton::section {{ background:{t['BASLIK']}; border:none; }}
 QTextEdit#detay {{ background:{t['KART']}; border:1px solid {t['KENAR']}; border-radius:10px; }}
 
+/* ---- V3 özel pencere yüzeyleri */
+QDialog#v3TakvimDialog, QDialog#v3ZincirDetayDialog, QDialog#v3FenIslemDialog,
+QDialog#v3ParselHareketDetay, QDialog#v3GeometrisizDialog,
+QDialog#v3HareketAyarDialog, QDialog#v3MahalleEslesmeDialog {{
+    background:{t['BG']}; color:{t['METIN']};
+}}
+QLabel#v3ZincirDetayBaslik, QLabel#v3DetayBaslik {{
+    border-radius:8px; font-weight:600;
+}}
+QLabel#v3DialogAciklama {{
+    color:{t['METIN']}; background:{t['BASLIK']};
+    border:1px solid {t['KENAR']}; border-radius:8px; padding:10px 12px;
+}}
+QCalendarWidget#v3TakvimAlan {{
+    background:{t['KART']}; color:{t['METIN']};
+}}
+QPushButton#v3TakvimGezinme {{
+    padding:5px 8px; font-weight:600;
+}}
+QTableWidget#v3ZincirHareketTablosu {{
+    border-radius:9px; alternate-background-color:{t['BASLIK']};
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
