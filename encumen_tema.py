@@ -590,6 +590,46 @@ QWidget#v3FenZincirGrafik {{
     border-radius:11px;
 }}
 
+/* ---- V3 grafikler ve parsel zincir detay görünümü */
+QWidget#v3GrafikKutu {{
+    background:{t['KART']}; border:1px solid {t['KENAR']}; border-radius:11px;
+}}
+QTabWidget#v3GrafikSekmeleri::pane,
+QTabWidget#v3ZincirDetaySekmeler::pane {{
+    border:1px solid {t['KENAR']}; border-radius:10px;
+    background:{t['KART']}; top:-1px;
+}}
+QTabWidget#v3GrafikSekmeleri QTabBar::tab,
+QTabWidget#v3ZincirDetaySekmeler QTabBar::tab {{
+    background:{t['BASLIK']}; color:{t['SOLUK']};
+    border:1px solid {t['KENAR']}; border-bottom:0;
+    padding:8px 16px; margin-right:4px;
+    border-top-left-radius:8px; border-top-right-radius:8px;
+}}
+QTabWidget#v3GrafikSekmeleri QTabBar::tab:selected,
+QTabWidget#v3ZincirDetaySekmeler QTabBar::tab:selected {{
+    background:{t['KART']}; color:{t['VURGU_K']}; font-weight:700;
+}}
+QLabel#v3GrafikBilgi {{
+    color:{t['SOLUK']}; background:{t['BASLIK']};
+    border:1px solid {t['KENAR']}; border-radius:8px; padding:8px 11px;
+}}
+QComboBox#v3GrafikDonem {{
+    background:{t['KART']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:8px;
+    padding:6px 10px; min-height:22px;
+}}
+QComboBox#v3GrafikDonem:focus {{ border:1px solid {t['VURGU']}; }}
+QLabel#v3ZincirOzetMesaj {{
+    background:{t['BASLIK']}; color:{t['METIN']};
+    border:1px solid {t['KENAR']}; border-radius:10px; padding:14px;
+}}
+QLabel#v3ZincirOzetEtiket {{ color:{t['VURGU_K']}; font-weight:700; padding:5px 4px; }}
+QLabel#v3ZincirOzetDeger {{ color:{t['METIN']}; padding:5px 4px; }}
+QTableWidget#v3ZincirHareketTablosu {{
+    border-radius:10px; alternate-background-color:{t['BASLIK']};
+}}
+
 /* ---- kaydırma çubukları */
 QScrollBar:vertical {{ background:transparent; width:11px; margin:2px; }}
 QScrollBar:horizontal {{ background:transparent; height:11px; margin:2px; }}
