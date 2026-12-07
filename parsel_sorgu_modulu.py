@@ -1444,6 +1444,8 @@ class KayitliParsellerHaritasi(QDialog):
         self.geometrisiz_kayitlar = []
         self.gosterilen = []
         self.fen_kayitlari = list(fen_kayitlari or [])
+        self._fen_etki_anahtarlar = set()
+        self._fen_etki_baslik = ""
         self.osm_onbellek = {}
         self._osm_nesil = 0
         self._osm_thread = None
@@ -1570,6 +1572,13 @@ class KayitliParsellerHaritasi(QDialog):
         hareket_kars_btn.setToolTip("Seçili parsellerin geçtiği Fen kayıtlarındaki eski, ara ve yeni parselleri karşılaştırır.")
         hareket_kars_btn.clicked.connect(self.coklu_secim_hareket_karsilastir)
         yan_ly.addWidget(hareket_kars_btn)
+        zincir_btn = QPushButton("Seçili parselin hareket zincirini göster")
+        zincir_btn.setToolTip("Seçili parselin bağlı olduğu eski ve yeni parsel hareketlerini tarih sırasıyla listeler.")
+        zincir_btn.clicked.connect(self.parsel_hareket_zaman_cizelgesi)
+        yan_ly.addWidget(zincir_btn)
+        etki_temizle = QPushButton("Fen etki alanı vurgusunu temizle")
+        etki_temizle.clicked.connect(self.fen_etki_vurgusunu_temizle)
+        yan_ly.addWidget(etki_temizle)
         self.fen_butonlar = QVBoxLayout()
         self.fen_butonlar.setSpacing(5)
         yan_ly.addLayout(self.fen_butonlar)
@@ -1776,6 +1785,13 @@ class KayitliParsellerHaritasi(QDialog):
         for item in self.kayitlar:
             r = item["kayit"]
             metin = katla(" ".join(str(r.get(k) or "") for k in ("il", "ilce", "mahalle", "ada", "parsel", "nitelik")))
+            anahtar = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
+            # Kullanıcı bir Fen işinin etki alanını özellikle istediğinde, mevcut
+            # mahalle/durum/metin filtreleri dışında kalan ilgili geometrileri de göster.
+            if anahtar in self._fen_etki_anahtarlar:
+                if item["ringler"]:
+                    self.gosterilen.append(item)
+                continue
             if aranan and aranan not in metin:
                 continue
             if durum != "tum" and str(r.get("status") or "Bekliyor") != durum:
@@ -2462,6 +2478,9 @@ class KayitliParsellerHaritasi(QDialog):
             zemin, kenar = self.DURUM_RENK.get(st, self.DURUM_RENK["Bekliyor"])
             if r.get("_hareket_parseli"):
                 zemin, kenar = "#E7E0F7", "#7555A5"
+            anahtar = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
+            if anahtar in self._fen_etki_anahtarlar:
+                zemin, kenar = "#C9E8FF", "#087E9B"
             if id(sekil) in secililer:
                 zemin, kenar = "#B9D9FF", "#075DB5"
             elif yakin_alan and katla(str(r.get("mahalle") or "")) == katla(str(secili.kayit.get("mahalle") or "")) and yakin_alan.intersects(sekil.sceneBoundingRect()):
@@ -2555,6 +2574,10 @@ class KayitliParsellerHaritasi(QDialog):
                     continue
                 gorulen.add(kimlik)
                 etiket = f"Fen işini aç  ·  #{islem.get('work_id') or islem.get('id')}"
+                etki = QPushButton(f"Haritada etki alanını göster  ·  #{islem.get('work_id') or islem.get('id')}")
+                etki.setToolTip("Bu Fen işinde yer alan eski, ara ve yeni parselleri haritada birlikte vurgular.")
+                etki.clicked.connect(lambda _=False, kayit=islem: self.fen_etki_alani_goster(kayit))
+                self.fen_butonlar.addWidget(etki)
                 dugme = QPushButton(etiket)
                 dugme.setToolTip("Fen Klasörü'nde ilgili işi bulur ve seçer.")
                 dugme.clicked.connect(lambda _=False, wid=islem.get("work_id"), fid=islem.get("id"),
@@ -2564,6 +2587,136 @@ class KayitliParsellerHaritasi(QDialog):
             uyari = QLabel("Fen kaydını açmak için haritayı Fen Klasörü sekmesinden açın.")
             uyari.setWordWrap(True)
             self.fen_butonlar.addWidget(uyari)
+
+    def fen_etki_alani_goster(self, islem):
+        """Fen kaydındaki eski/ara/yeni parsellerin kayıtlı geometrilerini birlikte vurgular."""
+        if not isinstance(islem, dict):
+            return
+        anahtarlar = set()
+        for ada, parsel in (list(islem.get("eski") or []) +
+                            list(islem.get("ara") or []) +
+                            list(islem.get("yeni") or [])):
+            anahtarlar.add(self._anahtar(islem.get("mahalle"), ada, parsel))
+        if not anahtarlar:
+            QMessageBox.information(self, "Fen işi etki alanı", "Bu Fen kaydında haritada eşleştirilebilecek eski/ara/yeni parsel listesi bulunamadı.")
+            return
+        self._fen_etki_anahtarlar = anahtarlar
+        no = islem.get("work_id") or islem.get("id") or "-"
+        self._fen_etki_baslik = f"Fen #{no}"
+        self.filtrele()
+        bulunan = sum(
+            1 for item in self.gosterilen
+            if self._anahtar(item["kayit"].get("mahalle"), item["kayit"].get("ada"), item["kayit"].get("parsel")) in anahtarlar
+        )
+        if bulunan:
+            # Etki alanındaki bütün geometrileri aynı görünümde göstermek için yakınlaştır.
+            hedefler = [x for x in self.sekil_kayitlari
+                        if self._anahtar(x.kayit.get("mahalle"), x.kayit.get("ada"), x.kayit.get("parsel")) in anahtarlar]
+            if hedefler:
+                alan = hedefler[0].sceneBoundingRect()
+                for oge in hedefler[1:]:
+                    alan = alan.united(oge.sceneBoundingRect())
+                alan = alan.adjusted(-max(alan.width() * 0.12, 12), -max(alan.height() * 0.12, 12),
+                                     max(alan.width() * 0.12, 12), max(alan.height() * 0.12, 12))
+                self.harita.fitInView(alan, Qt.AspectRatioMode.KeepAspectRatio)
+                self.harita.etiketleri_guncelle()
+        QMessageBox.information(
+            self, "Fen işi etki alanı",
+            f"{self._fen_etki_baslik} için {len(anahtarlar)} parsel listelendi. "
+            f"Haritada geometrisi bulunan {bulunan} parsel vurgulandı."
+        )
+
+    def fen_etki_vurgusunu_temizle(self):
+        self._fen_etki_anahtarlar = set()
+        self._fen_etki_baslik = ""
+        self.filtrele()
+
+    def parsel_hareket_zaman_cizelgesi(self):
+        """Seçili parselden başlayarak bağlı Fen hareketlerini tarih sırasıyla izler."""
+        r = self.secili_kayit
+        if not r:
+            QMessageBox.information(self, "Parsel hareket zinciri", "Önce haritadan bir parsel seçin.")
+            return
+        baslangic = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
+        bagli = {baslangic}
+        secilen_isler = {}
+        degisti = True
+        while degisti:
+            degisti = False
+            for islem in self.fen_kayitlari:
+                kayit_anahtarlari = {
+                    self._anahtar(islem.get("mahalle"), ada, parsel)
+                    for ada, parsel in (list(islem.get("eski") or []) +
+                                        list(islem.get("ara") or []) +
+                                        list(islem.get("yeni") or []))
+                }
+                if not (bagli & kayit_anahtarlari):
+                    continue
+                kimlik = islem.get("id") or islem.get("work_id") or id(islem)
+                if kimlik not in secilen_isler:
+                    secilen_isler[kimlik] = islem
+                yeni_bagli = kayit_anahtarlari - bagli
+                if yeni_bagli:
+                    bagli.update(yeni_bagli)
+                    degisti = True
+        if not secilen_isler:
+            QMessageBox.information(
+                self, "Parsel hareket zinciri",
+                "Bu parseli eski, ara veya yeni parsel olarak içeren kayıtlı bir Fen hareketi bulunamadı."
+            )
+            return
+
+        def tarih_sirala(islem):
+            metin = str(islem.get("tarih") or "").strip()
+            if not metin:
+                return (1, datetime.max)
+            try:
+                return (0, datetime.fromisoformat(metin.replace("Z", "+00:00")).replace(tzinfo=None))
+            except (TypeError, ValueError):
+                pass
+            for bicim in ("%d.%m.%Y", "%d/%m/%Y", "%Y/%m/%d", "%d.%m.%Y %H:%M", "%Y-%m-%d %H:%M:%S"):
+                try:
+                    return (0, datetime.strptime(metin, bicim))
+                except (TypeError, ValueError):
+                    continue
+            return (1, datetime.max)
+
+        sirali = sorted(secilen_isler.values(), key=tarih_sirala)
+        satirlar = []
+        for sira, islem in enumerate(sirali, 1):
+            def parsel_listesi(anahtar):
+                return ", ".join(f"{a}/{p}" for a, p in (islem.get(anahtar) or [])) or "—"
+            kimlik = islem.get("work_id") or islem.get("id") or "-"
+            satirlar.append(
+                f"<tr><td>{sira}</td>"
+                f"<td>{html.escape(str(islem.get('tarih') or 'Tarih belirtilmemiş'))}</td>"
+                f"<td>#{html.escape(str(kimlik))}</td>"
+                f"<td>{html.escape(str(islem.get('tur') or 'İşlem türü yok'))}</td>"
+                f"<td>{html.escape(parsel_listesi('eski'))}</td>"
+                f"<td>{html.escape(parsel_listesi('ara'))}</td>"
+                f"<td>{html.escape(parsel_listesi('yeni'))}</td></tr>"
+            )
+        baslik = f"{r.get('mahalle') or '-'} · {r.get('ada') or '-'}/{r.get('parsel') or '-'}"
+        metin = (
+            "<h3>Parsel Hareket Zinciri · Kronolojik Sıralama</h3>"
+            f"<b>Başlangıç parseli:</b> {html.escape(baslik)}<br>"
+            f"<b>Bağlantılı parsel sayısı:</b> {len(bagli)} · "
+            f"<b>Hareket kaydı:</b> {len(sirali)}"
+            "<table width='100%' cellspacing='3'><tr><th>#</th><th>Tarih</th><th>Fen no</th>"
+            "<th>İşlem</th><th>Eski parseller</th><th>Ara parseller</th><th>Yeni parseller</th></tr>"
+            + "".join(satirlar) + "</table>"
+            "<hr><span style='color:#64748B'>Sıralama, Fen kayıtlarında girilmiş işlem tarihlerine dayanır. "
+            "Tarihi bulunmayan veya okunamayan kayıtlar listenin sonunda gösterilir; bağlantı, aynı mahalledeki "
+            "eski/ara/yeni parsel numaraları üzerinden kurulur.</span>"
+        )
+        kutu = QMessageBox(self)
+        kutu.setWindowTitle("Parsel hareket zinciri")
+        kutu.setIcon(QMessageBox.Icon.Information)
+        kutu.setTextFormat(Qt.TextFormat.RichText)
+        kutu.setText(metin)
+        kutu.setStandardButtons(QMessageBox.StandardButton.Ok)
+        kutu.setMinimumWidth(1100)
+        kutu.exec()
 
     def _fen_islerini_bul(self, r):
         hedef = self._anahtar(r.get("mahalle"), r.get("ada"), r.get("parsel"))
