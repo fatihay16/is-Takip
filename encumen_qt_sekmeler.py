@@ -811,6 +811,7 @@ class FenSekmesi(QtWidgets.QWidget):
         ey.addWidget(_dugme("TKGM sonucuna dön", self.tkgm_donus))
         ey.addStretch(1)
         ey.addWidget(_dugme("Pasif Parseller (liste)", app.pasif_liste_ac))
+        ey.addWidget(_dugme("Kayıtlı Parseller Haritası", self.harita_ac, "vurgu"))
         v.addLayout(ey)
         bilgi = QtWidgets.QLabel("Eski ya da yeni parsel numarasını yazın; ikisinde de ararım. Adası olmayan parseller için ada 0 "
                                  "(boş bırakırsanız tüm adalarda aranır). Mahalle boşsa tüm mahalleler taranır. Kayıtlar Parsel Sorgu "
@@ -923,6 +924,16 @@ class FenSekmesi(QtWidgets.QWidget):
             self.app.bilgi("Uyarı", "Önce bir kayıt seçin.")
             return
         self.app.zincir_detay(dict(r, durum="Pasif", parsel_no=""))
+
+    def harita_ac(self):
+        """Fen Klasörü'ndeki tüm işleri, yerel TKGM geometrileriyle katmanlı haritada açar."""
+        try:
+            import parsel_sorgu_modulu as ps
+            fen_kayitlari = ek.fen_ara_sorgu("", "", "")
+            pencere = ps.KayitliParsellerHaritasi(self, fen_kayitlari=fen_kayitlari)
+            pencere.exec()
+        except Exception as ex:
+            self.app.hata("Parsel haritası açılamadı", str(ex))
 
     def tkgm_donus(self):
         r = self.secili()
