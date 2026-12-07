@@ -134,6 +134,11 @@ def test_v3_yeni_ekran_secicileri_acik_ve_koyu_temada_uretilir():
         "QSpinBox#v3GecikmeEsigi",
         "QFrame#v3KayitLejant",
         "QLabel#v3KayitDurumSatiri",
+        "QLabel#v3KayitSecimRozeti",
+        'QLabel#v3KayitSecimRozeti[secimVar="true"]',
+        "QFrame#v3FenFiltreKarti",
+        "QFrame#v3FenIslemKarti",
+        "QLineEdit#v3FenSonucArama",
     )
     for tema in (et.ACIK, et.KOYU):
         q = et.qss_yap(tema)
