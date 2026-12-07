@@ -226,8 +226,12 @@ QLabel#bildirim {{ color:#fbbf24; padding:0px 18px; }}
 QLabel#temaDugme {{ color:white; background:rgba(255,255,255,38); border-radius:8px; padding:5px 12px; margin:10px 16px 10px 4px; }}
 QLabel#temaDugme:hover {{ background:rgba(255,255,255,70); }}
 
+/* ---- V3 sayfa hiyerarşisi */
+QLabel#v3PageTitle {{ color:{t['METIN']}; font-size:16pt; font-weight:700; padding:2px 0px; }}
+QLabel#v3PageSubtitle {{ color:{t['SOLUK']}; font-size:9pt; padding-top:5px; }}
 /* ---- özet kartları */
 QFrame#kart {{ background:{t['KART']}; border:1px solid {t['KENAR']}; border-radius:12px; }}
+QFrame#kart:hover {{ border:1px solid {t['VURGU']}; }}
 QFrame#kart QLabel {{ background:transparent; }}
 QLabel#kartSayi {{ font-size:22pt; font-weight:bold; color:{t['SAYI_MAVI']}; }}
 QLabel#kartSayi[vurgu="mavi"] {{ color:{t['SAYI_MAVI']}; }}
