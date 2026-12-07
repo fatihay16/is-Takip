@@ -1342,9 +1342,18 @@ class Detay(QDialog):
                 if no:
                     son[no] = dict(satir)
             no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
-            if no not in son or parca.get("durum") in ("Aktif", "Pasif"):
-                son[no] = {"no": no, "durum": parca.get("durum") or "Belirsiz",
-                           "aciklama": parca.get("pasif_mesaj") or ""}
+            if no:
+                onceki = son.get(no, {})
+                # Alt parsel kaydındaki işlem tarihi/türü ve açıklamayı koru;
+                # yalnızca güncel durum alanını kesin TKGM parsel yanıtından güncelle.
+                birlesik = dict(onceki)
+                birlesik.update({"no": no, "durum": parca.get("durum") or onceki.get("durum") or "Belirsiz"})
+                for alan, kaynak in (("islem_tarihi", "islem_tarihi"),
+                                     ("islem_turu", "islem_turu"),
+                                     ("aciklama", "pasif_mesaj")):
+                    if parca.get(kaynak) and not birlesik.get(alan):
+                        birlesik[alan] = parca.get(kaynak)
+                son[no] = birlesik
         return list(son.values())
 
     def son_aktif_parseller(self):
