@@ -1292,6 +1292,39 @@ class Detay(QDialog):
             ly.addWidget(n)
         ly.addStretch(1)
 
+    def zaman_cizelgesi_kayitlari(self):
+        """Zaman çizelgesi için aynı parsele ait farklı hareketleri de korur."""
+        kayitlar, goruldu = [], set()
+
+        def ekle(satir):
+            if not isinstance(satir, dict):
+                return
+            no = str(satir.get("no") or "").strip()
+            if not no:
+                return
+            durum = str(satir.get("durum") or "Belirsiz")
+            aciklama = str(satir.get("aciklama") or "").strip()
+            anahtar = (no, durum, aciklama)
+            if anahtar not in goruldu:
+                goruldu.add(anahtar)
+                kayitlar.append(dict(satir))
+
+        for satir in self.satirlar:
+            ekle(satir)
+        for parca in self.devamlar:
+            try:
+                alt_hareketler = json.loads(parca.get("hareketler") or "[]")
+            except (TypeError, ValueError):
+                alt_hareketler = []
+            for satir in alt_hareketler:
+                ekle(satir)
+            no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
+            ekle({"no": no, "durum": parca.get("durum") or "Belirsiz",
+                  "aciklama": parca.get("pasif_mesaj") or "",
+                  "islem_tarihi": parca.get("islem_tarihi") or "",
+                  "islem_turu": parca.get("islem_turu") or ""})
+        return kayitlar
+
     def tum_hareket_satirlari(self):
         """Kök ve ara parsellerin hareketlerini birleştirir; aynı parselde en güncel durumu tutar."""
         son = {}
@@ -1338,7 +1371,7 @@ class Detay(QDialog):
 
     def _zaman_cizelgesi(self):
         """Parsel hareketlerini tarih bilgisi varsa kronolojik, yoksa kaynak sırasıyla kartlar halinde gösterir."""
-        kayitlar = self.tum_hareket_satirlari()
+        kayitlar = self.zaman_cizelgesi_kayitlari()
         if not kayitlar:
             kayitlar = [{"no": parsel_kimligi(self.row.get("ada"), self.row.get("parsel")),
                          "durum": self.row.get("status") or "Belirsiz",
