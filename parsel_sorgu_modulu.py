@@ -2225,6 +2225,7 @@ class App(QMainWindow):
         self.parsel_filtre.addItem("Aktif parseller", "aktif")
         self.parsel_filtre.addItem("Pasif parseller", "pasif")
         self.parsel_filtre.addItem("Son 7 günde kontrol edilenler", "son7")
+        self.parsel_filtre.addItem("15 gündür kontrol edilmeyenler", "eski15")
         self.parsel_filtre.addItem("İş kaydına bağlı parseller", "bagli")
         kayitli_filtre = ayar_oku("v2_parsel_filtre", "tum")
         kayitli_index = self.parsel_filtre.findData(kayitli_filtre)
@@ -2749,6 +2750,10 @@ class App(QMainWindow):
             if filtre == "son7":
                 kontrol_tarihi = self._kontrol_tarihi(r)
                 if kontrol_tarihi is None or not (bugun - timedelta(days=6) <= kontrol_tarihi <= bugun):
+                    continue
+            if filtre == "eski15":
+                kontrol_tarihi = self._kontrol_tarihi(r)
+                if kontrol_tarihi is None or (bugun - kontrol_tarihi).days <= 15:
                     continue
             if filtre == "bagli" and not ids:
                 continue
