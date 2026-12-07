@@ -1543,6 +1543,13 @@ class KayitliParsellerHaritasi(QDialog):
         coklu_ozet = QPushButton("Seçilen parselleri özetle")
         coklu_ozet.clicked.connect(self.coklu_secim_ozetle)
         yan_ly.addWidget(coklu_ozet)
+        coklu_kopya = QPushButton("Seçilen parselleri Excel'e kopyala")
+        coklu_kopya.setToolTip("Seçilen parselleri sütunlu biçimde panoya kopyalar; Excel'e doğrudan yapıştırabilirsiniz.")
+        coklu_kopya.clicked.connect(self.coklu_secim_kopyala)
+        yan_ly.addWidget(coklu_kopya)
+        coklu_temizle = QPushButton("Çoklu seçimi temizle")
+        coklu_temizle.clicked.connect(self.coklu_secimi_temizle)
+        yan_ly.addWidget(coklu_temizle)
         self.fen_butonlar = QVBoxLayout()
         self.fen_butonlar.setSpacing(5)
         yan_ly.addLayout(self.fen_butonlar)
@@ -1865,6 +1872,26 @@ class KayitliParsellerHaritasi(QDialog):
             f"<b>Alanı bulunan kayıt:</b> {alan_adet}/{len(kayitlar)}<br>"
             f"<b>Durum dağılımı:</b> {html.escape(durum_metni)}<hr>{liste}</div>"
         )
+
+    def coklu_secim_kopyala(self):
+        kayitlar = self.coklu_secim_kayitlari()
+        if not kayitlar:
+            QMessageBox.information(self, "Çoklu seçim", "Önce Ctrl tuşuyla bir veya daha fazla parsel seçin.")
+            return
+        basliklar = ["İl", "İlçe", "Mahalle", "Ada", "Parsel", "Durum", "Alan (m²)", "Nitelik", "Son kontrol"]
+        alanlar = ["il", "ilce", "mahalle", "ada", "parsel", "status", "alan", "nitelik", "updated"]
+        satirlar = ["\\t".join(basliklar)]
+        for r in kayitlar:
+            satirlar.append("\\t".join(str(r.get(k) or "") for k in alanlar))
+        QGuiApplication.clipboard().setText("\\n".join(satirlar))
+        self.coklu_secim_bilgi.setText(f"{len(kayitlar)} parsel panoya kopyalandı. Excel'de Ctrl+V ile yapıştırabilirsiniz.")
+
+    def coklu_secimi_temizle(self):
+        self.sahne.clearSelection()
+        self.secili_kayit, self.secili_sekil = None, None
+        self.detay_baslik.setText("Parsel seçin")
+        self.detay.setText("Haritada bir parsele tıklayarak kayıt ve ilişkili Fen işi bilgilerini görüntüleyin.")
+        self.coklu_secim_sayaci()
 
     def olcum_modunu_degistir(self, aktif):
         self.harita.olcum_modu = bool(aktif)
