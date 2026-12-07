@@ -273,6 +273,17 @@ def _durum_degeri(v):
     return "Aktif" if k == "aktif" else "Pasif" if k == "pasif" else None
 
 
+def parsel_kimligi(ada, parsel):
+    """Ada numarası bulunmayan kırsal parselleri yalnız parsel numarasıyla tanımlar."""
+    ada = str(ada or "").strip()
+    parsel = str(parsel or "").strip()
+    if not parsel:
+        return ""
+    if ada in ("", "0"):
+        return parsel
+    return f"{ada}/{parsel}"
+
+
 def hareket_satirlari(obj):
     """Hareket listesindeki satırları (açıklama, durum, taşınmaz no) şekil gözetmeden bulur:
     'Aktif/Pasif' değeri ile '727/13' gibi bir numarası olan her kayıt bir satırdır (iç içe olsa da)."""
@@ -304,8 +315,8 @@ def hareket_satirlari(obj):
                     ada = str(v).strip()
                 if kk in ("parsel", "parselno") and isinstance(v, (int, str)) and str(v).strip().isdigit():
                     parsel = str(v).strip()
-            if no is None and ada and parsel:
-                no = f"{ada}/{parsel}"
+            if no is None and parsel:
+                no = parsel_kimligi(ada, parsel)
             if durum and no:
                 anahtar = (no, durum, ack)
                 if anahtar not in goruldu:
@@ -373,9 +384,9 @@ def tkgm_gittigi_kayitlar(props, ziyaret=None, derinlik=0):
         p = feature.get("properties") or {}
         ada = str(p.get("adaNo") or "").strip()
         parsel = str(p.get("parselNo") or "").strip()
-        if not ada or not parsel:
+        if not parsel:
             continue
-        no = f"{ada}/{parsel}"
+        no = parsel_kimligi(ada, parsel)
         if no in ziyaret:
             continue
         ziyaret.add(no)
@@ -410,9 +421,9 @@ def tkgm_gittigi_parseller(props):
         p = (feature or {}).get("properties") or {}
         ada = str(p.get("adaNo") or "").strip()
         parsel = str(p.get("parselNo") or "").strip()
-        if ada and parsel:
-            no = f"{ada}/{parsel}"
-            if no not in sonuc:
+        if parsel:
+            no = parsel_kimligi(ada, parsel)
+            if no and no not in sonuc:
                 sonuc.append(no)
     return sonuc
 
@@ -427,7 +438,7 @@ def zemin_id_bul(props):
 
 def analiz_et(ada, parsel, props, hareket):
     """Parsel yanıtı (+ varsa hareket yanıtı) -> durum, ibare, işlem, yeni parseller, hareket satırları."""
-    kendi = f"{str(ada).strip()}/{str(parsel).strip()}"
+    kendi = parsel_kimligi(ada, parsel)
     kaynaklar = [props] + ([hareket] if hareket is not None else [])
     satirlar, ibare = [], ""
     # TKGM hareket bilgisi aynı parsel cevabının properties alanında geliyor.
@@ -441,8 +452,8 @@ def analiz_et(ada, parsel, props, hareket):
             p = (feature or {}).get("properties") or {}
             ada_alt = str(p.get("adaNo") or "").strip()
             parsel_alt = str(p.get("parselNo") or "").strip()
-            if ada_alt and parsel_alt:
-                no = f"{ada_alt}/{parsel_alt}"
+            if parsel_alt:
+                no = parsel_kimligi(ada_alt, parsel_alt)
                 durum_alt = props_durum(p) or "Belirsiz"
                 satir = {"aciklama": sebep, "durum": durum_alt, "no": no}
                 if satir not in satirlar:
@@ -524,7 +535,9 @@ def query_one(row):
     sonuc = analiz_et(row["ada"], row["parsel"], props, None)
     hareket, ham_h, hareket_hata = None, "", ""
     sablon = ayar_oku("hareket_url")
-    if sablon:
+    # Parsel yanıtında alt parsel zinciri zaten geldiyse ikinci TKGM hareket isteği yapma.
+    # Yalnızca pasif parselde gömülü alt liste yoksa eski hareket servisini yedek olarak kullan.
+    if sablon and sonuc["durum"] == "Pasif" and not tkgm_gittigi_parseller(props):
         try:
             hareket = get_json(hareket_adresi(sablon, row, props, mahalle_id))
             ham_h = json.dumps(hareket, ensure_ascii=False)
@@ -750,10 +763,10 @@ def son_aktif_listesi(row):
             if s.get("no"):
                 durumlar[str(s["no"]).strip()] = s.get("durum")
         for a in json.loads(row.get("devam_parseller") or "[]"):
-            durumlar[f"{a.get('ada')}/{a.get('parsel')}"] = a.get("durum")
+            durumlar[parsel_kimligi(a.get("ada"), a.get("parsel"))] = a.get("durum")
     except (TypeError, ValueError):
         pass
-    kendi = f"{row.get('ada')}/{row.get('parsel')}"
+    kendi = parsel_kimligi(row.get("ada"), row.get("parsel"))
     return sorted(no for no, d in durumlar.items() if d == "Aktif" and no != kendi)
 
 
@@ -767,11 +780,11 @@ def zincir_json(row):
     def yenilist(metin):
         return [x.strip() for x in str(metin or "").split(";") if x.strip()]
 
-    kok = {"no": f"{row.get('ada')}/{row.get('parsel')}", "durum": row.get("status") or "", "alan": row.get("alan") or "",
+    kok = {"no": parsel_kimligi(row.get("ada"), row.get("parsel")), "durum": row.get("status") or "", "alan": row.get("alan") or "",
            "nitelik": row.get("nitelik") or "", "islem_turu": row.get("islem_turu") or "",
            "islem_tarihi": row.get("islem_tarihi") or "", "aciklama": row.get("pasif_mesaj") or "",
            "yeni": yenilist(row.get("yeni_parseller"))}
-    alt = [{"no": f"{d.get('ada')}/{d.get('parsel')}", "durum": d.get("durum") or "", "alan": d.get("alan") or "",
+    alt = [{"no": parsel_kimligi(d.get("ada"), d.get("parsel")), "durum": d.get("durum") or "", "alan": d.get("alan") or "",
             "nitelik": d.get("nitelik") or "", "islem_turu": d.get("islem_turu") or "",
             "islem_tarihi": d.get("islem_tarihi") or "", "aciklama": d.get("pasif_mesaj") or "",
             "yeni": yenilist(d.get("yeni_parseller"))} for d in devam if isinstance(d, dict)]
@@ -779,7 +792,7 @@ def zincir_json(row):
 
 
 def sonuc_ozeti(row):
-    return {"parsel_no": f"{row.get('ada')}/{row.get('parsel')}", "tkgm_mahalle": row.get("tkgm_mahalle") or "",
+    return {"parsel_no": parsel_kimligi(row.get("ada"), row.get("parsel")), "tkgm_mahalle": row.get("tkgm_mahalle") or "",
             "durum": row.get("status") or "", "alan": row.get("alan") or "", "nitelik": row.get("nitelik") or "",
             "islem_turu": row.get("islem_turu") or "", "islem_tarihi": row.get("islem_tarihi") or "",
             "yeni_parseller": row.get("yeni_parseller") or "", "nihai_aktifler": "; ".join(son_aktif_listesi(row)),
@@ -1155,12 +1168,14 @@ class Detay(QDialog):
         self.pal = getattr(master, "pal", PALET_ACIK)
         self.ilgili = list(ilgili or [])  # aynı iş kaydında yazılı diğer parseller (sorgulanmamış)
         self.tahmin = self.birlesen_tahmin()
-        self.setWindowTitle(f"{row['ada']} ada {row['parsel']} parsel hareket listesi")
+        parsel_baslik = (f"{row['ada']} ada {row['parsel']} parsel" if str(row.get("ada") or "").strip() not in ("", "0")
+                         else f"{row['parsel']} parsel")
+        self.setWindowTitle(f"{parsel_baslik} hareket listesi")
         self.resize(900, 560)
         ana = QVBoxLayout(self)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
-        baslik = QLabel(f"{row['ada']} ada {row['parsel']} parsel hareket listesi")
+        baslik = QLabel(f"{parsel_baslik} hareket listesi")
         baslik.setStyleSheet(f"background:{self.pal['ust_bant']};color:white;font:15pt 'Segoe UI';padding:12px 16px;")
         ana.addWidget(baslik)
         self.nb = QTabWidget()
@@ -1190,7 +1205,7 @@ class Detay(QDialog):
         (örn. iş '727/2-3', sorgulanan 727/2 -> 727/13: 727/3 de 727/13'e birleşmiştir). Sorgulanmayan parseller '*' ile işaretlenir."""
         r = self.row
         yeni = [x.strip() for x in (r.get("yeni_parseller") or "").split(";") if x.strip()]
-        kok = f"{r.get('ada')}/{r.get('parsel')}"
+        kok = parsel_kimligi(r.get("ada"), r.get("parsel"))
         if r.get("status") == "Pasif" and yeni and "tevhit" in katla(r.get("islem_turu")):
             return [n for n in self.ilgili if n != kok]
         return []
@@ -1214,13 +1229,15 @@ class Detay(QDialog):
         mesaj.setAlignment(Qt.AlignmentFlag.AlignCenter)
         mesaj.setStyleSheet(f"background:{renk};color:{yazi};border:1px solid #888;padding:18px 16px;")
         ly.addWidget(mesaj)
-        satirlar = [("Parsel", f"{r['mahalle']} / {r['ada']} ada {r['parsel']} parsel"),
+        parsel_yeri = (f"{r['ada']} ada {r['parsel']} parsel" if str(r.get("ada") or "").strip() not in ("", "0")
+                       else f"{r['parsel']} parsel")
+        satirlar = [("Parsel", f"{r['mahalle']} / {parsel_yeri}"),
                     ("Alan (m²)", r.get("alan") or "-"), ("Nitelik", r.get("nitelik") or "-")]
         if durum == "Pasif":
             satirlar.insert(1, ("İşlem", f"{r.get('islem_turu') or '-'}  ({r.get('islem_tarihi') or '-'})"))
             if self.tahmin:
                 yeni_s = ", ".join(x.strip() for x in (r.get("yeni_parseller") or "").split(";") if x.strip())
-                satirlar.insert(2, ("Birleşen parseller (iş kaydına göre)", f"{r['ada']}/{r['parsel']}, " + ", ".join(self.tahmin) + f"  →  {yeni_s}"))
+                satirlar.insert(2, ("Birleşen parseller (iş kaydına göre)", parsel_kimligi(r.get("ada"), r.get("parsel")) + ", " + ", ".join(self.tahmin) + f"  →  {yeni_s}"))
             son_aktif = self.son_aktif_parseller()
             satirlar.append((f"Zincir sonundaki aktif parseller ({len(son_aktif)} adet)",
                              ",  ".join(son_aktif) if son_aktif else "Belirlenemedi"))
@@ -1260,7 +1277,7 @@ class Detay(QDialog):
                 no = str(satir.get("no") or "").strip()
                 if no:
                     son[no] = dict(satir)
-            no = f"{parca.get('ada')}/{parca.get('parsel')}"
+            no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
             if no not in son or parca.get("durum") in ("Aktif", "Pasif"):
                 son[no] = {"no": no, "durum": parca.get("durum") or "Belirsiz",
                            "aciklama": parca.get("pasif_mesaj") or ""}
@@ -1274,10 +1291,10 @@ class Detay(QDialog):
             if no:
                 durumlar[no] = satir.get("durum")
         for parca in self.devamlar:
-            no = f"{parca.get('ada')}/{parca.get('parsel')}"
+            no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
             durumlar[no] = parca.get("durum")
         return sorted(no for no, durum in durumlar.items() if durum == "Aktif"
-                      and no != f"{self.row.get('ada')}/{self.row.get('parsel')}")
+                      and no != parsel_kimligi(self.row.get("ada"), self.row.get("parsel")))
 
     def _tablo(self):
         hareketler = self.tum_hareket_satirlari()
@@ -1297,7 +1314,7 @@ class Detay(QDialog):
         ly.addWidget(kaydirma)
 
     def grafik_ciz(self, p, w):
-        kok = f"{self.row.get('ada')}/{self.row.get('parsel')}"
+        kok = parsel_kimligi(self.row.get("ada"), self.row.get("parsel"))
         cizgi = QColor(self.pal["cv_cizgi"])
         dugum_durum = {kok: self.row.get("status") or "Belirsiz"}
         kenarlar = []
@@ -1310,7 +1327,7 @@ class Detay(QDialog):
             for yeni in kok_yeniler:
                 kenarlar.append((no, yeni))
         for parca in self.devamlar:
-            no = f"{parca.get('ada')}/{parca.get('parsel')}"
+            no = parsel_kimligi(parca.get("ada"), parca.get("parsel"))
             dugum_durum[no] = parca.get("durum") or "Belirsiz"
             for yeni in (parca.get("yeni_parseller") or "").split(";"):
                 yeni = yeni.strip()
@@ -1995,7 +2012,7 @@ class App(QMainWindow):
 
     def ilgili_parseller(self, row):
         """Bu parsele bağlı iş kayıtlarında yazılı TÜM parseller (sorgulanan hariç): '727/2-3' -> ['727/3']."""
-        kok = f"{row.get('ada')}/{row.get('parsel')}"
+        kok = parsel_kimligi(row.get("ada"), row.get("parsel"))
         con = db()
         metinler = [r[0] for r in con.execute(
             "SELECT kaynak_metin FROM is_parsel_bag WHERE il=? AND ilce=? AND mahalle=? AND ada=? AND parsel=?",
@@ -2004,8 +2021,8 @@ class App(QMainWindow):
         out = []
         for metin in metinler:
             for ada, parsel in parselleri_coz(metin):
-                no = f"{ada}/{parsel}"
-                if no != kok and no not in out:
+                no = parsel_kimligi(ada, parsel)
+                if no and no != kok and no not in out:
                     out.append(no)
         return out
 
