@@ -155,43 +155,70 @@ class Form(QtWidgets.QDialog):
         self.setWindowTitle("Yeni kayıt (çoğaltılan satırdan)" if kopya else ("Kayıt" if rid else "Yeni kayıt"))
         self.setModal(True)
         self.setObjectName("v3KayitFormu")
-        self.resize(760, 620)
+        self.resize(820, 700)
         kaynak = rid or kopya
         satir = ek.q(f"SELECT {','.join(ek.KEYS)} FROM kayit WHERE id=?", (kaynak,)) if kaynak else []
         row = satir[0] if satir else None
         self.w = {}
         g = QtWidgets.QGridLayout(self)
-        g.setContentsMargins(22, 20, 22, 18)
-        g.setHorizontalSpacing(14)
-        g.setVerticalSpacing(10)
+        g.setContentsMargins(24, 20, 24, 20)
+        g.setHorizontalSpacing(16)
+        g.setVerticalSpacing(11)
+
+        baslik = QtWidgets.QLabel("İmar Kaydı Bilgileri")
+        baslik.setObjectName("v3FormBaslik")
+        aciklama = QtWidgets.QLabel(
+            "İşleme ait bilgileri girin. Tarih alanlarında takvimi, belge alanlarında dosya seçimini kullanabilirsiniz."
+        )
+        aciklama.setObjectName("v3FormAciklama")
+        aciklama.setWordWrap(True)
+        g.addWidget(baslik, 0, 0, 1, 3)
+        g.addWidget(aciklama, 1, 0, 1, 3)
+
         for i, (k, l, t) in enumerate(ek.FIELDS):
+            satir_no = i + 2
             et = QtWidgets.QLabel(l)
+            et.setObjectName("v3FormEtiket")
             et.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            g.addWidget(et, i, 0)
+            g.addWidget(et, satir_no, 0)
             deger = (row[i] or "") if row and (not kopya or k in self.KOPYA) else ""
             if t and t.startswith("liste:"):
                 w = app.liste_combo(t[6:])
                 w.setEditText(deger)
                 w.setMinimumWidth(430)
-                w.setMinimumHeight(36)
+                w.setMinimumHeight(38)
             else:
                 w = QtWidgets.QLineEdit(deger)
                 w.setMinimumWidth(430)
-                w.setMinimumHeight(36)
+                w.setMinimumHeight(38)
+            w.setObjectName("v3FormAlani")
             self.w[k] = w
-            g.addWidget(w, i, 1)
+            g.addWidget(w, satir_no, 1)
             if t == "dosya":
-                g.addWidget(_dugme("Seç", lambda k=k: self.pick(k)), i, 2)
+                g.addWidget(_dugme("Dosya Seç", lambda k=k: self.pick(k)), satir_no, 2)
             if k in ek.DATES:
-                g.addWidget(_dugme("Takvim", lambda k=k: self.takvim(k)), i, 2)
-            if k == "ada_parsel":  # '728/1-2-9-10' gibi yazımlar ayrı parseller olarak okunur; ipucu yalnızca çoklu parselde görünür
+                g.addWidget(_dugme("Takvim", lambda k=k: self.takvim(k)), satir_no, 2)
+            if k == "ada_parsel":
                 self.ipucu = QtWidgets.QLabel(ek.parsel_ozeti(deger))
+                self.ipucu.setObjectName("v3FormIpucu")
                 self.ipucu.setWordWrap(True)
                 self.ipucu.setMaximumWidth(320)
-                g.addWidget(self.ipucu, i, 2)
+                g.addWidget(self.ipucu, satir_no, 2)
                 w.textChanged.connect(lambda m: self.ipucu.setText(ek.parsel_ozeti(m)))
-        n = len(ek.FIELDS)
-        g.addWidget(_dugme("Kaydet", self.save, "vurgu"), n, 1, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        n = len(ek.FIELDS) + 2
+        ayirici = QtWidgets.QFrame()
+        ayirici.setObjectName("v3FormAyirici")
+        ayirici.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        g.addWidget(ayirici, n, 0, 1, 3)
+        eylemler = QtWidgets.QHBoxLayout()
+        eylemler.addStretch(1)
+        vazgec = _dugme("Vazgeç", self.reject)
+        kaydet = _dugme("Kaydı Kaydet", self.save, "vurgu")
+        kaydet.setObjectName("v3FormKaydet")
+        eylemler.addWidget(vazgec)
+        eylemler.addWidget(kaydet)
+        g.addLayout(eylemler, n + 1, 0, 1, 3)
 
     def al(self, k):
         w = self.w[k]
