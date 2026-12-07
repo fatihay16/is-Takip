@@ -1209,7 +1209,9 @@ class Detay(QDialog):
         self.nb = QTabWidget()
         ana.addWidget(self.nb, 1)
         self.ozet_tab, self.tablo_tab, self.grafik_tab, self.ham_tab, self.devam_tab = (QWidget() for _ in range(5))
-        for f, ad in ((self.ozet_tab, "Özet"), (self.tablo_tab, "Hareket Tablosu"), (self.grafik_tab, "Grafik"),
+        self.zaman_tab = QWidget()
+        for f, ad in ((self.ozet_tab, "Özet"), (self.zaman_tab, "Zaman Çizelgesi"),
+                      (self.tablo_tab, "Hareket Tablosu"), (self.grafik_tab, "Grafik"),
                       (self.devam_tab, "Hareket Zinciri"), (self.ham_tab, "Ham veri")):
             self.nb.addTab(f, ad)
         self.satirlar = []
@@ -1223,6 +1225,7 @@ class Detay(QDialog):
         except (TypeError, ValueError):
             pass
         self._ozet()
+        self._zaman_cizelgesi()
         self._tablo()
         self._grafik()
         self._devam()
@@ -1332,6 +1335,70 @@ class Detay(QDialog):
         ly.addWidget(_tablo_yap(["Açıklama / İşlem", "Son Durum", "Taşınmaz No"], [380, 90, 120], satirlar, self.pal["pasif_satir_fg"]))
         if not hareketler:
             ly.addWidget(QLabel("Hareket kaydı alınamadı."), 0, Qt.AlignmentFlag.AlignHCenter)
+
+    def _zaman_cizelgesi(self):
+        """Parsel hareketlerini tarih bilgisi varsa kronolojik, yoksa kaynak sırasıyla kartlar halinde gösterir."""
+        kayitlar = self.tum_hareket_satirlari()
+        if not kayitlar:
+            kayitlar = [{"no": parsel_kimligi(self.row.get("ada"), self.row.get("parsel")),
+                         "durum": self.row.get("status") or "Belirsiz",
+                         "aciklama": self.row.get("pasif_mesaj") or self.row.get("detail") or "Kayıtlı hareket detayı bulunmuyor."}]
+        def tarih_oku(kayit):
+            for alan in ("islem_tarihi", "tarih", "date", "created_at", "updated"):
+                deger = str(kayit.get(alan) or "").strip()
+                if not deger:
+                    continue
+                try:
+                    return datetime.fromisoformat(deger.replace("Z", "+00:00"))
+                except (TypeError, ValueError):
+                    for bicim in ("%d.%m.%Y", "%d/%m/%Y", "%d.%m.%Y %H:%M", "%d/%m/%Y %H:%M"):
+                        try:
+                            return datetime.strptime(deger, bicim)
+                        except ValueError:
+                            pass
+            return None
+        tarihler = [tarih_oku(k) for k in kayitlar]
+        if any(t is not None for t in tarihler):
+            kayitlar = [x for _, x in sorted(enumerate(kayitlar),
+                       key=lambda ik: (tarih_oku(ik[1]) is None, tarih_oku(ik[1]) or datetime.max, ik[0]))]
+        govde = QWidget()
+        govde_ly = QVBoxLayout(govde)
+        govde_ly.setContentsMargins(18, 16, 18, 16)
+        govde_ly.setSpacing(10)
+        for sira, kayit in enumerate(kayitlar, 1):
+            durum = str(kayit.get("durum") or "Belirsiz")
+            if durum == "Aktif":
+                arka, on = "#E5F4E8", "#245C35"
+            elif durum == "Pasif":
+                arka, on = "#FCE9DC", "#85451F"
+            else:
+                arka, on = "#EEF1F5", "#3D4A59"
+            kart = QFrame()
+            kart.setFrameShape(QFrame.Shape.StyledPanel)
+            kart.setStyleSheet(f"QFrame {{ background:{arka}; border:1px solid #C8CED6; border-left:5px solid {on}; border-radius:7px; }}")
+            kart_ly = QVBoxLayout(kart)
+            kart_ly.setContentsMargins(12, 9, 12, 9)
+            no = str(kayit.get("no") or kayit.get("parsel") or "Parsel bilgisi yok")
+            bas = QLabel(f"{sira}.  {no}   •   {durum}")
+            bas.setStyleSheet(f"font-weight:700;color:{on};border:0;background:transparent;")
+            kart_ly.addWidget(bas)
+            tarih = tarih_oku(kayit)
+            tarih_metni = tarih.strftime("%d/%m/%Y %H:%M" if tarih and (tarih.hour or tarih.minute) else "%d/%m/%Y") if tarih else "Tarih bilgisi kayıtta yok"
+            tarih_lbl = QLabel(tarih_metni)
+            tarih_lbl.setStyleSheet("color:#586575;border:0;background:transparent;font-size:9pt;")
+            kart_ly.addWidget(tarih_lbl)
+            aciklama = str(kayit.get("aciklama") or kayit.get("islem_turu") or kayit.get("pasif_mesaj") or "Ek açıklama bulunmuyor.")
+            aciklama_lbl = QLabel(aciklama)
+            aciklama_lbl.setWordWrap(True)
+            aciklama_lbl.setStyleSheet("color:#263442;border:0;background:transparent;")
+            kart_ly.addWidget(aciklama_lbl)
+            govde_ly.addWidget(kart)
+        govde_ly.addStretch(1)
+        kaydirma = QScrollArea()
+        kaydirma.setWidgetResizable(True)
+        kaydirma.setWidget(govde)
+        ly = QVBoxLayout(self.zaman_tab)
+        ly.addWidget(kaydirma)
 
     def _grafik(self):
         ly = QVBoxLayout(self.grafik_tab)
