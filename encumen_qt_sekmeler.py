@@ -354,7 +354,7 @@ def dikey_kategori(p, w, h, baslik, veri, fmt=lambda x: str(x), adet=7):
         x=sol+aralik*i+(aralik-bw)/2; yuk=gh*float(val)/mx; y=ust+gh-yuk
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QtGui.QColor(ek.RENK[i%len(ek.RENK)]))
         p.drawRoundedRect(QtCore.QRectF(x,y,bw,max(2,yuk)),5,5)
-        yaz(p,x+bw/2,max(ust+8,y-7),fmt(val),ek.METIN,8,True,"c")
+        yaz(p,x+bw/2,max(ust+11,y-9),fmt(val),ek.METIN,10,True,"c")
         et=str(ad); et=et[:10]+"…" if len(et)>11 else et
         yaz(p,x+bw/2,ust+gh+17,et,ek.SOLUK,7,False,"c")
 
@@ -1110,9 +1110,9 @@ class FenSekmesi(QtWidgets.QWidget):
         islem_karti = QtWidgets.QFrame()
         islem_karti.setObjectName("v3FenIslemKarti")
         ey = QtWidgets.QGridLayout(islem_karti)
-        ey.setContentsMargins(10, 9, 10, 9)
-        ey.setHorizontalSpacing(8)
-        ey.setVerticalSpacing(7)
+        ey.setContentsMargins(8, 6, 8, 6)
+        ey.setHorizontalSpacing(6)
+        ey.setVerticalSpacing(5)
         fen_araclari = [
             ("Fen işlemi ekle", self.ekle, 0, 0, True),
             ("Düzenle · eski/yeni parsel", self.duzenle, 0, 1, False),
@@ -1125,7 +1125,7 @@ class FenSekmesi(QtWidgets.QWidget):
         for metin, komut, satir, sutun, vurgu in fen_araclari:
             dugme = _dugme(metin, komut, "vurgu" if vurgu else None)
             dugme.setObjectName("v3FenIslemDugmesi")
-            dugme.setFixedSize(190, 32)
+            dugme.setFixedSize(166, 29)
             dugme.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
             ey.addWidget(dugme, satir, sutun, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
         # Düğmeler metne göre doğal genişlikte kalır; tüm satırı kaplamaz.
