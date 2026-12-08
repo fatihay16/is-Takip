@@ -930,6 +930,46 @@ QLabel#v3FenSayac {{
     border:1px solid {t['KENAR']}; border-radius:8px;
     padding:7px 10px; font-weight:650;
 }}
+/* Kompakt araç çubukları: ortak genel QPushButton ölçülerini bu alanlarda geçersiz kıl. */
+QWidget#v3KayitAracCubugu QPushButton,
+QWidget#v3KayitAracCubugu QToolButton,
+QWidget#v3KayitFiltreCubugu QPushButton,
+QWidget#v3KayitTarihFiltreleri QPushButton,
+QWidget#v3KayitTarihFiltreleri QToolButton {{
+    min-height:25px; max-height:29px; padding:3px 8px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QWidget#v3KayitAracCubugu QLineEdit,
+QWidget#v3KayitFiltreCubugu QComboBox,
+QWidget#v3KayitTarihFiltreleri QComboBox,
+QWidget#v3KayitTarihFiltreleri QLineEdit,
+QWidget#v3KayitTarihFiltreleri QSpinBox {{
+    min-height:25px; max-height:29px; padding:3px 7px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QWidget#v3KayitFiltreCubugu QCheckBox,
+QWidget#v3KayitTarihFiltreleri QCheckBox {{
+    padding:1px 2px; spacing:5px; font-size:8.5pt;
+}}
+QFrame#v3FenFiltreKarti QPushButton,
+QFrame#v3FenIslemKarti QPushButton#v3FenIslemDugmesi {{
+    min-height:25px; max-height:28px; padding:3px 8px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QFrame#v3FenFiltreKarti QLineEdit,
+QFrame#v3FenFiltreKarti QComboBox {{
+    min-height:25px; max-height:29px; padding:3px 7px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QFrame#v3ParselAracKarti QPushButton {{
+    min-height:26px; max-height:30px; padding:3px 9px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QFrame#v3ParselFiltreKarti QPushButton,
+QFrame#v3ParselForm QPushButton {{
+    min-height:26px; max-height:30px; padding:3px 9px;
+    border-radius:6px; font-size:8.5pt;
+}}
 """
 
 
