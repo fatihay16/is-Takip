@@ -850,7 +850,7 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         self._yuk_zaman = QtCore.QTimer(self)
         self._yuk_zaman.setSingleShot(True)
-        self._yuk_zaman.timeout.connect(self.load)
+        self._yuk_zaman.timeout.connect(lambda: self.load(hizli=True))  # arama kutusu: yalnızca süzme
         self._bildir_zaman = QtCore.QTimer(self)
         self._bildir_zaman.setSingleShot(True)
         self._bildir_zaman.timeout.connect(lambda: self.bildirim.setText(""))
@@ -1722,7 +1722,7 @@ class AnaPencere(QtWidgets.QMainWindow):
     # ------------------------------------------------ liste / filtre / sıralama
     def degis(self):
         if not self._sessiz:
-            self.load()
+            self.load(hizli=True)
 
     def load_gecikmeli(self, ms=250):
         if not self._sessiz:
@@ -1795,10 +1795,16 @@ class AnaPencere(QtWidgets.QMainWindow):
             sonuc.append((r[0], d))
         return sonuc
 
-    def load(self):
+    def load(self, hizli=False):
+        """hizli=True: yalnızca filtre/arama/sıralama değişti, veri değişmedi. Veritabanı yeniden okunmaz,
+        Fen senkronu, grafikler, kartlar ve Ana Sayfa yeniden hesaplanmaz (önbellekteki kayıtlar kullanılır)."""
         self.edit_kapat()
-        self.fil_yenile()
-        tum = self.tum_kayitlar()
+        onbellek = getattr(self, "_tum_onbellek", None)
+        hizli = bool(hizli and onbellek is not None)
+        if not hizli:
+            self.fil_yenile()
+            onbellek = self._tum_onbellek = self.tum_kayitlar()
+        tum = onbellek
         rows = [r for r in tum if self.uygun(r[1])]
         self.gecik_say = sum(1 for _, d in rows if self.geciken(d))
         self.gizli = 0
@@ -1814,6 +1820,9 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.secim_sayisi_guncelle()
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
+        if hizli:
+            self.detay_guncelle()
+            return
         self.kart_guncelle(tum)
         self.detay_guncelle()
         self.grafikler.guncelle(tum)
@@ -1858,13 +1867,13 @@ class AnaPencere(QtWidgets.QMainWindow):
         k = ek.TV_COLS[i]
         if k == "sira":
             self.siralama = None
-            self.load()
+            self.load(hizli=True)
         elif k in SIRALANABILIR:
             if self.siralama and self.siralama[0] == k:
                 self.siralama = (k, not self.siralama[1])
             else:
                 self.siralama = (k, False)
-            self.load()
+            self.load(hizli=True)
 
     def kart_guncelle(self, tum):
         bg = datetime.date.today()
