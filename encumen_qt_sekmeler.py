@@ -334,6 +334,56 @@ def dikey_bar(p, w, h, baslik, aylar, deger, fmt, bar_renk):
     p.drawLine(QtCore.QPointF(sol, ust + gh), QtCore.QPointF(w - sag, ust + gh))
 
 
+
+def dikey_kategori(p, w, h, baslik, veri, fmt=lambda x: str(x), adet=7):
+    """Kategori karşılaştırması için etiketli dikey sütun grafiği."""
+    if w < 160 or h < 115: return
+    yaz(p, 14, 18, baslik, ek.METIN, 11, True)
+    if not veri:
+        yaz(p, w/2, h/2, "Veri yok", "#888888", 9, False, "c"); return
+    veri = list(veri[:adet])
+    sol, sag, ust, alt = 34, 14, 43, 62
+    gw, gh = w-sol-sag, h-ust-alt
+    mx = ek.guzel_ust(max(float(v) for _,v in veri) or 1)
+    aralik = gw/max(len(veri),1); bw = min(46, aralik*.58)
+    for k in range(4):
+        y = ust + gh*(1-k/3)
+        p.setPen(QtGui.QPen(renk("KENAR"),1,Qt.PenStyle.DotLine))
+        p.drawLine(QtCore.QPointF(sol,y),QtCore.QPointF(w-sag,y))
+    for i,(ad,val) in enumerate(veri):
+        x=sol+aralik*i+(aralik-bw)/2; yuk=gh*float(val)/mx; y=ust+gh-yuk
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QtGui.QColor(ek.RENK[i%len(ek.RENK)]))
+        p.drawRoundedRect(QtCore.QRectF(x,y,bw,max(2,yuk)),5,5)
+        yaz(p,x+bw/2,max(ust+8,y-7),fmt(val),ek.METIN,8,True,"c")
+        et=str(ad); et=et[:10]+"…" if len(et)>11 else et
+        yaz(p,x+bw/2,ust+gh+17,et,ek.SOLUK,7,False,"c")
+
+
+def halka_grafik(p, w, h, baslik, veri):
+    """Merkez toplamlı halka grafik ve kısa lejant."""
+    if w < 160 or h < 115: return
+    yaz(p,14,18,baslik,ek.METIN,11,True)
+    if not veri:
+        yaz(p,w/2,h/2,"Veri yok","#888888",9,False,"c"); return
+    veri=list(veri)
+    if len(veri)>7: veri=veri[:6]+[("Diğer",sum(v for _,v in veri[6:]))]
+    toplam=sum(float(v) for _,v in veri) or 1
+    r=min((h-66)/2,w*.22); cx=max(r+20,w*.28); cy=h*.53
+    box=QtCore.QRectF(cx-r,cy-r,2*r,2*r); bas=90.0
+    for i,(_,val) in enumerate(veri):
+        ext=-360.0*float(val)/toplam
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QtGui.QColor(ek.RENK[i%len(ek.RENK)]))
+        p.drawPie(box,int(bas*16),int(ext*16)); bas+=ext
+    p.setBrush(renk("KART")); p.drawEllipse(QtCore.QRectF(cx-r*.56,cy-r*.56,1.12*r,1.12*r))
+    yaz(p,cx,cy-3,f"{int(toplam):,}".replace(",", "."),ek.METIN,13,True,"c")
+    yaz(p,cx,cy+15,"TOPLAM",ek.SOLUK,7,True,"c")
+    lx=min(w-150,cx+r+22); ly=max(48,cy-len(veri)*10)
+    for i,(ad,val) in enumerate(veri):
+        y=ly+i*21; p.fillRect(QtCore.QRectF(lx,y-6,10,10),QtGui.QColor(ek.RENK[i%len(ek.RENK)]))
+        et=str(ad); et=et[:16]+"…" if len(et)>17 else et
+        yaz(p,lx+16,y,et,ek.METIN,8)
+        yaz(p,w-12,y,f"{int(val)} · %{100*float(val)/toplam:.0f}",ek.SOLUK,8,False,"e")
+
 def yatay_bar(p, w, h, baslik, veri, fmt, sol=140, maks=20):
     if w < 80 or h < 60:
         return
@@ -463,12 +513,12 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
         genel = QtWidgets.QWidget()
         g = QtWidgets.QGridLayout(genel)
         tl = lambda x: ek.para_yaz(x, 0)
-        self.c1 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Müellife göre toplam harç", self.gdata["harc"], tl))
-        self.c4 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "En yüksek tekil harçlar (ilk 10)", self.gdata["tek"], tl, sol=270, maks=42))
-        self.c2 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Mahalle bazlı iş sayısı (ilk 12)", self.gdata["mahalle"], lambda x: str(x)))
-        self.c3 = GrafikKutu(lambda p, w, h: pasta(p, w, h, "Müellife göre iş sayısı", self.gdata["muellif"]))
-        self.c7 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "İşlerin durum dağılımı", self.gdata["durum"], lambda x: str(x), sol=175, maks=28), 170)
-        self.c8 = GrafikKutu(lambda p, w, h: yatay_bar(p, w, h, "Mahalle bazında tescil bekleyen işler", self.gdata["mahalle_bekleyen"], lambda x: str(x), sol=175, maks=25), 170)
+        self.c1 = GrafikKutu(lambda p, w, h: dikey_kategori(p, w, h, "Müellife göre toplam harç", self.gdata["harc"], tl, adet=6))
+        self.c4 = GrafikKutu(lambda p, w, h: dikey_kategori(p, w, h, "En yüksek tekil harçlar (ilk 10)", self.gdata["tek"], tl, adet=7))
+        self.c2 = GrafikKutu(lambda p, w, h: dikey_kategori(p, w, h, "Mahalle bazlı iş sayısı (ilk 12)", self.gdata["mahalle"], lambda x: str(x), adet=8))
+        self.c3 = GrafikKutu(lambda p, w, h: halka_grafik(p, w, h, "Müellife göre iş sayısı", self.gdata["muellif"]))
+        self.c7 = GrafikKutu(lambda p, w, h: halka_grafik(p, w, h, "İşlerin durum dağılımı", self.gdata["durum"]), 170)
+        self.c8 = GrafikKutu(lambda p, w, h: dikey_kategori(p, w, h, "Mahalle bazında tescil bekleyen işler", self.gdata["mahalle_bekleyen"], lambda x: str(x), adet=8), 170)
         g.addWidget(self.c1, 0, 0)
         g.addWidget(self.c4, 0, 1)
         g.addWidget(self.c2, 1, 0)
