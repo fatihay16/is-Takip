@@ -3699,9 +3699,9 @@ class App(QMainWindow):
         arac_karti = QFrame()
         arac_karti.setObjectName("v3ParselAracKarti")
         arac_izgara = QGridLayout(arac_karti)
-        arac_izgara.setContentsMargins(12, 10, 12, 10)
-        arac_izgara.setHorizontalSpacing(8)
-        arac_izgara.setVerticalSpacing(8)
+        arac_izgara.setContentsMargins(8, 7, 8, 7)
+        arac_izgara.setHorizontalSpacing(6)
+        arac_izgara.setVerticalSpacing(5)
         self.kapalilari_goster = QCheckBox("Kapanan işlerin parsellerini de göster")
         self.kapalilari_goster.setObjectName("v3ParselKapananGoster")
         self.kapalilari_goster.toggled.connect(lambda _v: self.refresh())
@@ -3717,14 +3717,14 @@ class App(QMainWindow):
         ]
         for metin, komut, satir, sutun, ana_eylem in araclar:
             dugme = self.btn(metin, komut)
-            dugme.setMinimumHeight(36)
-            dugme.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            dugme.setFixedSize(205, 30)
+            dugme.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             if ana_eylem:
                 self.vurgu(dugme)
-            arac_izgara.addWidget(dugme, satir, sutun)
+            arac_izgara.addWidget(dugme, satir, sutun, alignment=Qt.AlignmentFlag.AlignLeft)
         arac_izgara.addWidget(self.kapalilari_goster, 2, 0, 1, 4)
         for sutun in range(4):
-            arac_izgara.setColumnStretch(sutun, 1)
+            arac_izgara.setColumnStretch(sutun, 0)
         ana.addWidget(arac_karti)
 
         form = QGroupBox("Yeni Parsel Kaydı  ·  Elle Ekle")
@@ -3861,7 +3861,7 @@ class App(QMainWindow):
         # V2: tablo yanında seçili parsele ait canlı özet paneli.
         self.parsel_panel = QFrame()
         self.parsel_panel.setObjectName("v3ParselDetayPanel")
-        self.parsel_panel.setMinimumWidth(270)
+        self.parsel_panel.setMinimumWidth(250)
         self.parsel_panel.setMaximumWidth(410)
         self.parsel_panel.setFrameShape(QFrame.Shape.StyledPanel)
         panel_ly = QVBoxLayout(self.parsel_panel)
@@ -3892,7 +3892,10 @@ class App(QMainWindow):
         panel_ly.addWidget(self.panel_kopya_btn)
 
         self.parsel_splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.parsel_splitter.setChildrenCollapsible(False)
+        self.parsel_splitter.setChildrenCollapsible(True)
+        self.parsel_splitter.setCollapsible(0, False)
+        self.parsel_splitter.setCollapsible(1, True)
+        self.tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.parsel_splitter.addWidget(self.tree)
         self.parsel_splitter.addWidget(self.parsel_panel)
         self.parsel_splitter.setStretchFactor(0, 1)
@@ -4437,13 +4440,16 @@ class App(QMainWindow):
 
 
     def parsel_panel_gorunurlugu(self, gorunur):
-        """Sağdaki parsel bilgi kartını kullanıcı isteğine göre açıp kapatır."""
+        """Sağdaki bilgi panelini kapatınca tablo tüm kullanılabilir genişliği alır."""
         self.parsel_panel.setVisible(gorunur)
         self.parsel_panel_toggle.setText("Bilgi panelini gizle" if gorunur else "Bilgi panelini göster")
+        self.parsel_splitter.setCollapsible(1, True)
         if gorunur:
-            self.parsel_splitter.setSizes([930, 340])
+            self.parsel_splitter.setSizes([max(700, self.parsel_splitter.width() - 310), 300])
         else:
-            self.parsel_splitter.setSizes([1, 0])
+            self.parsel_splitter.setSizes([self.parsel_splitter.width(), 0])
+        self.tree.updateGeometry()
+        self.parsel_splitter.updateGeometry()
 
     def parsel_panel_guncelle(self, current=None, previous=None):
         """Seçili satırın özetini tablo yanında gösterir; TKGM'ye yeni istek göndermez."""
