@@ -80,7 +80,7 @@ def _kontrast(a, b):
 
 
 def test_tema_kayit_defteri():
-    assert list(et.TEMALAR)[:2] == ["acik", "koyu"] and len(et.TEMALAR) == 7
+    assert list(et.TEMALAR)[:2] == ["acik", "koyu"] and len(et.TEMALAR) == 10
     assert {"okyanus", "zumrut", "kum", "bordo", "grafit"} <= set(et.TEMALAR)
     for k, (ad, koyu, jeton) in et.TEMALAR.items():
         assert ad and isinstance(koyu, bool)
@@ -88,7 +88,7 @@ def test_tema_kayit_defteri():
         assert all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in jeton.values()), k
     assert et.tema_koyu_mu("grafit") and et.tema_koyu_mu("koyu") and not et.tema_koyu_mu("bordo")
     assert et.tema_adi("okyanus") == "Okyanus" and et.tema_adi("yok") == "Açık"
-    assert et.sonraki_tema("grafit") == "acik" and et.sonraki_tema("acik") == "koyu" and et.sonraki_tema("yok") == "acik"
+    assert et.sonraki_tema("murekkep") == "acik" and et.sonraki_tema("acik") == "koyu" and et.sonraki_tema("yok") == "acik"
 
 
 def test_jeton_secimi_geriye_uyumlu():
@@ -117,6 +117,35 @@ def test_tum_temalarda_qss_uretilir():
         q = et.qss_yap(t)
         assert q.count("{") == q.count("}") and "{t[" not in q and t["VURGU"] in q, k
         assert et.tamamlayici_popup_qss(t).count("{") == et.tamamlayici_popup_qss(t).count("}")
+
+
+def test_v3_yeni_ekran_secicileri_acik_ve_koyu_temada_uretilir():
+    seciciler = (
+        "QWidget#v3GrafikKutu",
+        "QTabWidget#v3GrafikSekmeleri::pane",
+        "QTabWidget#v3ZincirDetaySekmeler::pane",
+        "QLabel#v3GrafikBilgi",
+        "QComboBox#v3GrafikDonem",
+        "QLabel#v3ZincirOzetMesaj",
+        "QLabel#v3ZincirOzetEtiket",
+        "QLabel#v3ZincirOzetDeger",
+        "QTableWidget#v3ZincirHareketTablosu",
+        "QWidget#v3KayitFiltreCubugu QCheckBox",
+        "QSpinBox#v3GecikmeEsigi",
+        "QFrame#v3KayitLejant",
+        "QLabel#v3KayitDurumSatiri",
+        "QLabel#v3KayitSecimRozeti",
+        'QLabel#v3KayitSecimRozeti[secimVar="true"]',
+        "QFrame#v3FenFiltreKarti",
+        "QFrame#v3FenIslemKarti",
+        "QLineEdit#v3FenSonucArama",
+    )
+    for tema in (et.ACIK, et.KOYU):
+        q = et.qss_yap(tema)
+        for secici in seciciler:
+            assert secici in q, (secici, tema)
+        assert "{t[" not in q
+        assert q.count("{") == q.count("}")
 
 
 def test_durum_hapi_tum_durum_renklerinde_okunur():

@@ -44,6 +44,9 @@ import encumen_kayit as ek  # iş mantığı (Tkinter penceresi AÇILMAZ; yalnı
 import encumen_qt_sekmeler as sek  # 3. aşama: Takvim, Grafikler, Fen Klasörü, parsel hareket listesi
 import encumen_qt_pencereler as pen  # 2. aşama pencereleri: Form, TopluGuncelle, Listeler, Silinenler, PasifListe, RaporAyar
 import encumen_tema as et  # görünüm jetonları (renk/QSS); iş mantığı içermez
+import v11_gorsel as v11g  # alternatif-tema tasarım katmanı; yalnızca görünüm
+import v11_ikonlar as v11i  # tema renkli vektörel ikonlar
+import v3_anasayfa as v3a  # Ana Sayfa (halka grafik, mahalle istatistikleri); yalnızca görünüm
 
 YAKINDA = "Bu pencere bir sonraki aşamada PySide6'ya taşınacak. Şimdilik eski programda (encumen_kayit.py) kullanılabilir."
 
@@ -129,28 +132,30 @@ def palet_yap(t):
 
 
 def ok_ikon_yaz(ad, renk_kodu, yukari=False):
-    """Açılır liste ve sayaç okları için küçük üçgen PNG'si üretir (QSS'teki kenarlık hilesi üçgen yerine gri kutu çiziyordu).
-    Dosya geçici klasöre bir kez yazılır; yolu döndürür."""
+    """Açılır liste ve sayaç okları için ince "V" (chevron) PNG'si üretir; yolu döndürür.
+    Dosya adı sürümlüdür (eski/bozuk önbellek kullanılmaz); her açılışta kontrol edilip gerekirse yeniden yazılır."""
     klasor = os.path.join(tempfile.gettempdir(), "encumen_ikon")
     os.makedirs(klasor, exist_ok=True)
-    yol = os.path.join(klasor, f"{ad}_{renk_kodu.lstrip('#')}.png")
-    if not os.path.exists(yol):
-        pm = QtGui.QPixmap(12, 8)
-        pm.fill(Qt.GlobalColor.transparent)
-        p = QtGui.QPainter(pm)
+    yol = os.path.join(klasor, f"ok3_{ad}_{renk_kodu.lstrip('#')}.png")
+    if not os.path.exists(yol) or os.path.getsize(yol) < 60:
+        im = QtGui.QImage(32, 32, QtGui.QImage.Format.Format_ARGB32)
+        im.fill(0)
+        p = QtGui.QPainter(im)
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QtGui.QColor(renk_kodu))
-        nokta = ([(1, 7), (11, 7), (6, 1)] if yukari else [(1, 1), (11, 1), (6, 7)])
-        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in nokta]))
+        kalem = QtGui.QPen(QtGui.QColor(renk_kodu), 3.4)
+        kalem.setCapStyle(Qt.PenCapStyle.RoundCap)
+        kalem.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(kalem)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        nokta = ([(8, 20), (16, 12), (24, 20)] if yukari else [(8, 12), (16, 20), (24, 12)])
+        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in nokta]))
         p.end()
-        pm.save(yol, "PNG")
+        im.save(yol, "PNG")
     return yol.replace("\\", "/")
 
 
 def ok_ikon_qss(t):
-    """Açılır liste (QComboBox) ve sayaç (QSpinBox) okları için tema rengine uygun üçgen resimler. Üretilemezse boş döner
-    (o zaman temanın kendi oku kalır)."""
+    """QComboBox / QSpinBox / QDateEdit okları için tema rengine uygun resimler. Üretilemezse boş döner."""
     try:
         asagi, yukari = ok_ikon_yaz("asagi", t["SOLUK"]), ok_ikon_yaz("yukari", t["SOLUK"], True)
     except Exception:
@@ -158,14 +163,27 @@ def ok_ikon_qss(t):
     if not (os.path.exists(asagi) and os.path.exists(yukari)):
         return ""
     return f"""
-QComboBox::down-arrow {{ image:url("{asagi}"); width:12px; height:8px; border:none; margin-right:8px; }}
-QSpinBox::down-arrow {{ image:url("{asagi}"); width:12px; height:8px; border:none; }}
-QSpinBox::up-arrow {{ image:url("{yukari}"); width:12px; height:8px; border:none; }}
+QComboBox::drop-down {{ subcontrol-origin:padding; subcontrol-position:center right; width:26px; border:none; background:transparent; }}
+QComboBox::down-arrow {{ image:url("{asagi}"); width:14px; height:14px; border:none; background:transparent; }}
+QDateEdit::drop-down {{ subcontrol-origin:padding; subcontrol-position:center right; width:26px; border:none; background:transparent; }}
+QDateEdit::down-arrow {{ image:url("{asagi}"); width:14px; height:14px; border:none; background:transparent; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image:url("{asagi}"); width:12px; height:12px; border:none; background:transparent; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image:url("{yukari}"); width:12px; height:12px; border:none; background:transparent; }}
 """
 
 
-def qss_yap(t):
-    return et.qss_yap(t) + ok_ikon_qss(t)
+def qss_yap(t, genis=False):
+    return et.qss_yap(t) + ok_ikon_qss(t) + v11g.qss_ek(t, genis)
+
+def ikon_ata(anahtar, renk=None, boyut=18):
+    """V1.1 ikonlarını mevcut tema paletine göre üretir."""
+    t = tema()
+    return v11i.ikon(anahtar, renk or t["SOLUK"], boyut)
+
+
+def eylem_ikonu(eylem, anahtar, renk=None):
+    eylem.setIcon(ikon_ata(anahtar, renk, 16))
+    return eylem
 
 
 # ---------------------------------------------------------------- tablo modeli
@@ -393,21 +411,37 @@ class HucreDelegate(QtWidgets.QStyledItemDelegate):
     def paint(self, p, option, index):
         k = ek.TV_COLS[index.column()]
         metin = index.data(Qt.ItemDataRole.DisplayRole)
+        model = index.model()
+        kayit = model.rows[index.row()][1] if hasattr(model, "rows") and index.row() < len(model.rows) else {}
+        durum_rengi = ek.DURUM_UI.get(kayit.get("onay", ""))
+
+        # Alternatif tasarımdaki gibi: her satırın en solunda durum rengiyle ince aksan şeridi.
+        if index.column() == 0:
+            super().paint(p, option, index)
+            if durum_rengi:
+                p.save()
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QtGui.QColor(durum_rengi))
+                p.drawRect(QtCore.QRectF(option.rect.left(), option.rect.top(), 3, option.rect.height()))
+                p.restore()
+            return
+
         if SATIR_BOYA or k != "onay" or not metin:
             return super().paint(p, option, index)
+
         opt = QtWidgets.QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         opt.text = ""
         stil = opt.widget.style() if opt.widget else QtWidgets.QApplication.style()
         stil.drawControl(QtWidgets.QStyle.ControlElement.CE_ItemViewItem, opt, p, opt.widget)
         t = tema()
-        zemin, yazi = et.hap_renkleri(ek.DURUM_UI.get(metin) or t["GRI_ZEMIN"], ek.KOYU)
+        zemin, yazi = et.hap_renkleri(durum_rengi or t["GRI_ZEMIN"], ek.KOYU)
         f = QtGui.QFont(option.font)
         f.setBold(True)
         f.setPointSizeF(max(7.5, f.pointSizeF() - 1))
         fm = QtGui.QFontMetrics(f)
         h = fm.height() + 6
-        genislik = min(fm.horizontalAdvance(metin) + 22, option.rect.width() - 10)
+        genislik = min(fm.horizontalAdvance(metin) + 32, option.rect.width() - 10)
         r = QtCore.QRectF(option.rect.x() + 6, option.rect.center().y() - h / 2, genislik, h)
         p.save()
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
@@ -415,8 +449,13 @@ class HucreDelegate(QtWidgets.QStyledItemDelegate):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QtGui.QColor(zemin))
         p.drawRoundedRect(r, h / 2, h / 2)
+        # Rozetin başındaki renkli nokta, satır şeridiyle aynı durum rengini taşır.
+        p.setBrush(QtGui.QColor(yazi))
+        p.drawEllipse(QtCore.QRectF(r.x() + 8, r.center().y() - 3, 6, 6))
         p.setPen(QtGui.QColor(yazi))
-        p.drawText(r, int(Qt.AlignmentFlag.AlignCenter), fm.elidedText(metin, Qt.TextElideMode.ElideRight, int(r.width() - 12)))
+        yazi_alani = QtCore.QRectF(r.x() + 20, r.y(), r.width() - 22, r.height())
+        p.drawText(yazi_alani, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+                   fm.elidedText(metin, Qt.TextElideMode.ElideRight, max(0, int(yazi_alani.width() - 4))))
         p.restore()
 
     def _bitir(self, w):
@@ -530,20 +569,26 @@ class AkisDuzeni(QtWidgets.QLayout):
     def _yerlestir(self, rect, sadece_olc):
         m = self.contentsMargins()
         e = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
-        x, y, satir_h = e.x(), e.y(), 0
+        satirlar, mevcut, x, satir_h = [], [], e.x(), 0
         for o in self._ogeler:
             if o.isEmpty():
                 continue
             b = o.sizeHint()
-            sonraki = x + b.width()
-            if sonraki > e.right() + 1 and satir_h > 0:   # sığmıyor: alt satıra geç
-                x, y, satir_h = e.x(), y + satir_h + self._bosluk, 0
-                sonraki = x + b.width()
-            if not sadece_olc:
-                o.setGeometry(QtCore.QRect(QtCore.QPoint(x, y), b))
-            x = sonraki + self._bosluk
+            if x + b.width() > e.right() + 1 and mevcut:   # sığmıyor: alt satıra geç
+                satirlar.append((mevcut, satir_h))
+                mevcut, x, satir_h = [], e.x(), 0
+            mevcut.append((o, x, b))
+            x += b.width() + self._bosluk
             satir_h = max(satir_h, b.height())
-        return y + satir_h - rect.y() + m.bottom()
+        if mevcut:
+            satirlar.append((mevcut, satir_h))
+        y = e.y()
+        for ogeler, sh in satirlar:
+            for o, ox, b in ogeler:
+                if not sadece_olc:   # aynı satırdaki etiket, kutu ve düğmeler dikey ortalanır
+                    o.setGeometry(QtCore.QRect(QtCore.QPoint(ox, y + (sh - b.height()) // 2), b))
+            y += sh + self._bosluk
+        return (y - self._bosluk if satirlar else y) - rect.y() + m.bottom()
 
 
 def cift(*widgetlar, bosluk=6):
@@ -724,11 +769,14 @@ class Kart(QtWidgets.QFrame):
     def __init__(self, baslik, tikla, vurgu="mavi"):
         super().__init__()
         self.setObjectName("kart")
+        self.setProperty("vurgu", vurgu)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._tikla = tikla
         v = QtWidgets.QVBoxLayout(self)
-        v.setContentsMargins(18, 12, 18, 12)
-        v.setSpacing(2)
+        v.setContentsMargins(14, 10, 14, 9)
+        v.setSpacing(4)
+        self.setMinimumHeight(78)
+        self.setToolTip(f"{baslik} — ilgili kayıtları görüntülemek için tıklayın")
         self.sayi = QtWidgets.QLabel("–")
         self.sayi.setObjectName("kartSayi")
         self.sayi.setProperty("vurgu", vurgu)
@@ -743,7 +791,7 @@ class Kart(QtWidgets.QFrame):
 
     def yaz(self, metin, kirmizi=False):
         self.sayi.setText(metin)
-        self.sayi.setStyleSheet(f"color:{ek.KIRMIZI};" if kirmizi else "")
+        # Kart zemini dolu renkli olduğu için sayı rengi QSS'ten (beyaz) gelir; tema fark etmeksizin okunur.
 
 
 class TiklaEtiket(QtWidgets.QLabel):
@@ -770,7 +818,7 @@ class AnaPencere(QtWidgets.QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("İmar Uygulamaları - Encümen Karar ve Makbuz Kayıtları")
+        self.setWindowTitle("Mustafakemalpaşa Belediyesi | İmar ve Şehircilik Müdürlüğü")
         self.resize(1420, 780)
         self.setMinimumSize(820, 560)
         self.son = None
@@ -787,8 +835,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._gen = {k: VARSAYILAN_GENISLIK.get(k, 105) for k in ek.TV_COLS}
         self._gen_yukleniyor = False
 
-        kayitli = ek.ayar("tema_adi")  # yeni temalar; eski programın "tema" (açık/koyu) ayarı geriye uyumluluk için yedek
-        tema_ata(kayitli if kayitli in et.TEMALAR else ("koyu" if ek.ayar("tema") == "koyu" else "acik"))
+        kayitli = ek.ayar("tema_adi")  # kayıtlı tema varsa koru; yeni kurulum Kadastro ile başlar
+        tema_ata(kayitli if kayitli in et.TEMALAR else ("koyu" if ek.ayar("tema") == "koyu" else "kadastro"))
         try:
             ek.punto_ata(int(ek.ayar("yazi_boyut") or 10))
         except ValueError:
@@ -819,11 +867,30 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tema_uygula()
         self.ayar_yukle()
         self.load()
+        # V2 başlangıç ekranı: mevcut Kayıtlar sekmesi ve kısayol indeksleri korunur.
+        self.nb.setCurrentIndex(3)  # açılış: Ana Sayfa
         QtCore.QTimer.singleShot(500, self.acilis)
 
     # ------------------------------------------------ arayüz kurulumu
     def _eylem(self, menu, metin, fonk=None, aktif=True, kutulu=None):
         a = QtGui.QAction(metin if aktif else metin + "   (sonraki aşama)", self)
+        # Alternatif temadaki çizgi ikonları; menü metninin anlamına göre eşleştirilir.
+        ikon_esleme = (
+            (("yedek",), "database"), (("parsel sorgu", "ara"), "search"),
+            (("pasif parsel", "katman", "toplu"), "layers"),
+            (("liste", "klasör", "dosyayı aç", "kararı aç"), "folder"),
+            (("makbuz", "rapor", "yazdır", "pdf"), "receipt"),
+            (("csv", "aktar", "indir"), "download"),
+            (("sil", "çöp"), "trash"), (("düzenle", "değiştir"), "pencil"),
+            (("yenile", "geri al", "geri getir"), "refresh"),
+            (("tarih", "takvim"), "calendar"), (("tema", "görünüm", "ekran"), "sun"),
+        )
+        alt = metin.casefold()
+        for kelimeler, anahtar in ikon_esleme:
+            if any(k in alt for k in kelimeler):
+                a.setIcon(ikon_ata(anahtar, boyut=16))
+                a.setProperty("_v11_ikon", anahtar)
+                break
         if kutulu is not None:
             a.setCheckable(True)
             a.setChecked(kutulu)
@@ -838,17 +905,29 @@ class AnaPencere(QtWidgets.QMainWindow):
         menu.addAction(a)
         return a
 
-    def _menu_dugme(self, metin, menu):
+    def _menu_dugme(self, metin, menu, ikon_adi=None):
         b = QtWidgets.QToolButton()
         b.setText(metin)
+        if ikon_adi:
+            b.setIcon(ikon_ata(ikon_adi))
+            b.setProperty("_v11_ikon", ikon_adi)
+            b.setIconSize(QtCore.QSize(14, 14))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         b.setMenu(menu)
+        b.setFixedHeight(34)
+        b.setMinimumWidth(84)
         return b
 
-    def _dugme(self, metin, fonk, ad="", aktif=True):
+    def _dugme(self, metin, fonk, ad="", aktif=True, ikon_adi=None):
         b = QtWidgets.QPushButton(metin)
+        if ikon_adi:
+            b.setIcon(ikon_ata(ikon_adi))
+            b.setProperty("_v11_ikon", ikon_adi)
+            b.setIconSize(QtCore.QSize(14, 14))
         if ad:
             b.setObjectName(ad)
+        b.setFixedHeight(34)
         if aktif:
             b.clicked.connect(lambda _=False, f=fonk: f())
         else:
@@ -859,52 +938,187 @@ class AnaPencere(QtWidgets.QMainWindow):
     def _kur(self):
         merkez = QtWidgets.QWidget()
         self.setCentralWidget(merkez)
-        ana = QtWidgets.QVBoxLayout(merkez)
+        ana = QtWidgets.QHBoxLayout(merkez)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
+
+        # --- V3 sol gezinme paneli
+        self.v3_sidebar = QtWidgets.QFrame()
+        self.v3_sidebar.setObjectName("v3Sidebar")
+        self.v3_sidebar.setFixedWidth(238)
+        self.v3_sidebar_collapsed = False
+        self.v3_sidebar.setStyleSheet("""
+            QFrame#v3Sidebar { background:#0D2342; border:0; }
+            QLabel#v3Brand { color:#FFFFFF; font-size:15px; font-weight:800; padding:5px 4px 2px; letter-spacing:0.4px; }
+            QLabel#v3BrandSub { color:#B9CBE7; font-size:10px; padding:0 4px 16px 4px; }
+            QLabel#v3Section { color:#829FC9; font-size:9px; font-weight:800; padding:17px 12px 6px 12px; }
+            QPushButton#v3Nav { color:#DCE8FA; background:transparent; border:1px solid transparent;
+                border-radius:9px; text-align:left; padding:12px 14px; font-size:11px; font-weight:650; }
+            QPushButton#v3Nav:hover { background:#18385F; border-color:#284B78; }
+            QPushButton#v3Nav:checked { color:#FFFFFF; background:#1769D2; border-color:#4389E5; }
+            QLabel#v3Footer { color:#91A9CB; font-size:10px; padding:12px; }
+            QPushButton#v3Backup { color:#FFFFFF; background:#18385F; border:1px solid #365782;
+                border-radius:9px; text-align:left; padding:10px 14px; font-size:11px; font-weight:700; }
+            QPushButton#v3Backup:hover { background:#245080; border-color:#6C91C2; }
+        """)
+        sol = QtWidgets.QVBoxLayout(self.v3_sidebar)
+        sol.setContentsMargins(12, 14, 12, 14)
+        sol.setSpacing(5)
+        self.v3_sidebar_toggle = QtWidgets.QPushButton("☰  Menüyü daralt")
+        self.v3_sidebar_toggle.setObjectName("v3SidebarToggle")
+        self.v3_sidebar_toggle.setMinimumHeight(36)
+        self.v3_sidebar_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.v3_sidebar_toggle.setToolTip("Sol menüyü daralt")
+        self.v3_sidebar_toggle.setStyleSheet("""
+            QPushButton#v3SidebarToggle { color:#E7EFFD; background:#1C3C68;
+                border:1px solid #365782; border-radius:8px; padding:7px 10px;
+                text-align:left; font-weight:600; }
+            QPushButton#v3SidebarToggle:hover { background:#285486; border-color:#6C91C2; }
+        """)
+        self.v3_sidebar_toggle.clicked.connect(self._v3_sidebar_toggle)
+        sol.addWidget(self.v3_sidebar_toggle)
+        sol.addSpacing(8)
+        marka = QtWidgets.QLabel("◈  MUSTAFAKEMALPAŞA")
+        marka.setObjectName("v3Brand")
+        marka_alt = QtWidgets.QLabel("BELEDİYESİ  •  İmar ve Şehircilik Müdürlüğü")
+        marka_alt.setObjectName("v3BrandSub")
+        sol.addWidget(marka)
+        sol.addWidget(marka_alt)
+        self.v3_sidebar_brand = marka
+        self.v3_sidebar_brand_sub = marka_alt
+        self.v3_sidebar_sections = []
+        bolum = QtWidgets.QLabel("İŞ VE KAYIT YÖNETİMİ")
+        bolum.setObjectName("v3Section")
+        sol.addWidget(bolum)
+        self.v3_sidebar_sections.append(bolum)
+        self.v3_nav_buttons = []
+        def v3_nav(metin, hedef, ikon=""):
+            b = QtWidgets.QPushButton((ikon + "  " if ikon else "") + metin)
+            b.setObjectName("v3Nav")
+            b.setCheckable(True)
+            b.setProperty("v3FullText", (ikon + "  " if ikon else "") + metin)
+            b.setProperty("v3Icon", ikon or "•")
+            b.setToolTip(metin)
+            b.setMinimumHeight(43)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, h=hedef: self._v3_navigate(h))
+            sol.addWidget(b)
+            self.v3_nav_buttons.append((b, hedef))
+            return b
+        v3_nav("Ana Sayfa", 3, "⌂")
+        v3_nav("İmar Uygulamaları", 0, "▦")
+        bolum2 = QtWidgets.QLabel("SAHA VE PARSEL İŞLEMLERİ")
+        bolum2.setObjectName("v3Section")
+        sol.addWidget(bolum2)
+        self.v3_sidebar_sections.append(bolum2)
+        v3_nav("Fen Klasörü", 2, "▣")
+        v3_nav("Parsel Sorgu (TKGM)", "parsel", "⌕")
+        bolum3 = QtWidgets.QLabel("ANALİZ VE RAPORLAMA")
+        bolum3.setObjectName("v3Section")
+        sol.addWidget(bolum3)
+        self.v3_sidebar_sections.append(bolum3)
+        v3_nav("Grafikler ve Raporlar", 1, "▥")
+        sol.addStretch(1)
+        yedek = QtWidgets.QPushButton("  Yedek Al")
+        yedek.setObjectName("v3Backup")
+        yedek.setProperty("v3FullText", "  Yedek Al")
+        yedek.setToolTip("Yedek Al")
+        yedek.setMinimumHeight(40)
+        yedek.setCursor(Qt.CursorShape.PointingHandCursor)
+        yedek.clicked.connect(self.yedek_simdi)
+        sol.addWidget(yedek)
+        alt_yazi = QtWidgets.QLabel("Şehrimiz için\\nDaha düzenli bir gelecek")
+        alt_yazi.setObjectName("v3Footer")
+        alt_yazi.setWordWrap(True)
+        sol.addWidget(alt_yazi)
+        self.v3_sidebar_backup = yedek
+        self.v3_sidebar_footer = alt_yazi
+        ana.addWidget(self.v3_sidebar)
+
+        sag = QtWidgets.QWidget()
+        sag_ana = QtWidgets.QVBoxLayout(sag)
+        sag_ana.setContentsMargins(0, 0, 0, 0)
+        sag_ana.setSpacing(0)
+        ana.addWidget(sag, 1)
 
         # --- üst bant
         bant = QtWidgets.QFrame()
         bant.setObjectName("bant")
         bh = QtWidgets.QHBoxLayout(bant)
-        bh.setContentsMargins(0, 0, 0, 0)
-        l1 = QtWidgets.QLabel("İmar Uygulamaları")
+        bh.setContentsMargins(18, 10, 8, 10)
+        bh.setSpacing(0)
+        baslik_kutu = QtWidgets.QVBoxLayout()
+        baslik_kutu.setContentsMargins(0, 0, 0, 0)
+        baslik_kutu.setSpacing(2)
+        l1 = QtWidgets.QLabel("İmar ve Şehircilik Müdürlüğü")
         l1.setObjectName("bantBaslik")
-        l2 = QtWidgets.QLabel("Encümen karar ve makbuz kayıtları")
+        l1.setContentsMargins(0, 0, 0, 0)
+        l2 = QtWidgets.QLabel("Mustafakemalpaşa Belediyesi  •  İş Takip ve Parsel Yönetim Sistemi")
         l2.setObjectName("bantAlt")
+        l2.setContentsMargins(2, 0, 0, 0)
+        baslik_kutu.addWidget(l1)
+        baslik_kutu.addWidget(l2)
         self.bildirim = QtWidgets.QLabel("")
         self.bildirim.setObjectName("bildirim")
         self.tema_dugme = TiklaEtiket()
         self.tema_dugme.setObjectName("temaDugme")
         self.tema_dugme.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tema_dugme.tiklandi.connect(self.tema_degistir)
-        bh.addWidget(l1)
-        bh.addWidget(l2)
+        bh.addLayout(baslik_kutu)
         bh.addStretch(1)
+        self.genel_ara = QtWidgets.QLineEdit()
+        self.genel_ara.setObjectName("v3GenelArama")
+        self.genel_ara.setPlaceholderText("Genel arama yapın... (Ada/Parsel, Mahalle, İşlem, Karar No)")
+        self.genel_ara.setClearButtonEnabled(True)
+        self.genel_ara.setMinimumWidth(300)
+        self.genel_ara.setMaximumWidth(460)
+        self.genel_ara.addAction(ikon_ata("search", boyut=16), QtWidgets.QLineEdit.ActionPosition.LeadingPosition)
+        self.genel_ara.returnPressed.connect(self._genel_ara_git)
+        bh.addWidget(self.genel_ara, 2)
+        bh.addSpacing(12)
         bh.addWidget(self.bildirim)
         bh.addWidget(self.tema_dugme)
-        ana.addWidget(bant)
+        sag_ana.addWidget(bant)
 
         # --- sekmeler
         self.nb = QtWidgets.QTabWidget()
         kap = QtWidgets.QWidget()
         kap.setContentsMargins(0, 0, 0, 0)
-        ana.addWidget(self.nb, 1)
-        self.nb.addTab(kap, "Kayıtlar")
+        sag_ana.addWidget(self.nb, 1)
+        self.nb.tabBar().hide()
+        self.nb.addTab(kap, ikon_ata("building", boyut=17), "Kayıtlar")
         self.grafikler = sek.GrafiklerSekmesi(self)
         self.fen = sek.FenSekmesi(self)
-        self.nb.addTab(self.grafikler, "Grafikler")
-        self.nb.addTab(self.fen, "Fen Klasörü")
+        self.nb.addTab(self.grafikler, ikon_ata("chart", boyut=17), "Grafikler")
+        self.nb.addTab(self.fen, ikon_ata("folder", boyut=17), "Fen Klasörü")
+        self.anasayfa = v3a.AnaSayfa(self)
+        self.nb.addTab(self.anasayfa, "Ana Sayfa")
+        self.anasayfa.kolon_baslik = kolon_baslik
         self.nb.currentChanged.connect(self._sekme_degisti)
+        self.nb.currentChanged.connect(self._v3_nav_guncelle)
 
         ana_duzen = QtWidgets.QVBoxLayout(kap)
-        ana_duzen.setContentsMargins(16, 14, 16, 8)
+        ana_duzen.setContentsMargins(12, 8, 12, 8)
         ana_duzen.setSpacing(10)
+
+        # --- sayfa başlığı
+        sayfa_baslik = QtWidgets.QHBoxLayout()
+        sayfa_baslik.setContentsMargins(2, 0, 2, 0)
+        sayfa_baslik.setSpacing(8)
+        sayfa_adi = QtWidgets.QLabel("İmar Uygulamaları")
+        sayfa_adi.setObjectName("v3PageTitle")
+        sayfa_aciklama = QtWidgets.QLabel("İşlemler, kayıt durumları ve tahsilat özeti")
+        sayfa_aciklama.setObjectName("v3PageSubtitle")
+        sayfa_baslik.addWidget(sayfa_adi)
+        sayfa_baslik.addSpacing(10)
+        sayfa_baslik.addWidget(sayfa_aciklama)
+        sayfa_baslik.addStretch(1)
+        ana_duzen.addLayout(sayfa_baslik)
 
         # --- özet kartları
         kr = QtWidgets.QHBoxLayout()
         self.kartlar = {}
-        kr.setSpacing(12)
+        kr.setSpacing(8)
         for anahtar, baslik, vurgu in (("acik", "Açık işler", "mavi"), ("encumen", "Bu ay encümen", "yesil"),
                                        ("gecik", "Geciken işler", "kirmizi"), ("harc", "Bu ay tahsil edilen harç", "turuncu"),
                                        ("parsel", "Pasif parsel — onay bekliyor", "mor")):
@@ -914,24 +1128,32 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addLayout(kr)
 
         # --- arama + düğmeler + menüler
-        ust = AkisDuzeni()
+        satir1 = QtWidgets.QWidget()
+        satir1.setObjectName("v3AracSatir")   # QSS yalnızca widget adlarını yakalar; düzen adı yakalanmıyordu
+        ust = AkisDuzeni(satir1, bosluk=8)
+        ust.setObjectName("v3KayitAracCubugu")
+        self._ust_akisi = ust
         self.ara = AraKutu()
-        self.ara.setMinimumWidth(230)
+        self.ara.setObjectName("v3KayitArama")
+        self.ara.setMinimumHeight(30)
+        self.ara.setMinimumWidth(190)
+        self.ara.setClearButtonEnabled(True)
+        self.ara_ikon_eylem = self.ara.addAction(ikon_ata("search", boyut=16), QtWidgets.QLineEdit.ActionPosition.LeadingPosition)
         self.ara.setPlaceholderText("Kayıtlarda ara...")
         self.ara.textChanged.connect(lambda _: self.load_gecikmeli())
         ust.addWidget(cift(QtWidgets.QLabel("Ara:"), self.ara))
-        ust.addWidget(self._dugme("Yeni", self.yeni, "vurgu"))
-        ust.addWidget(self._dugme("Formda Düzenle", self.duzenle))
-        ust.addWidget(self._dugme("Toplu Güncelle", self.toplu))
-        ust.addWidget(self._dugme("Sil", self.sil, "tehlike"))
-        ust.addWidget(self._dugme("Kararı Aç", lambda: self.ac("karar")))
-        ust.addWidget(self._dugme("Makbuzu Aç", lambda: self.ac("makbuz")))
+        ust.addWidget(self._dugme("Yeni", self.yeni, "vurgu", ikon_adi="plus"))
+        ust.addWidget(self._dugme("Formda Düzenle", self.duzenle, ikon_adi="pencil"))
+        ust.addWidget(self._dugme("Toplu Güncelle", self.toplu, ikon_adi="layers"))
+        ust.addWidget(self._dugme("Sil", self.sil, "tehlike", ikon_adi="trash"))
+        ust.addWidget(self._dugme("Kararı Aç", lambda: self.ac("karar"), ikon_adi="folder"))
+        ust.addWidget(self._dugme("Makbuzu Aç", lambda: self.ac("makbuz"), ikon_adi="receipt"))
 
         ym = QtWidgets.QMenu(self)
         self._eylem(ym, "Şimdi yedekle", self.yedek_simdi)
         self._eylem(ym, "Yedek klasörünü seç", self.yedek_klasoru_sec)
         self._eylem(ym, "Yedekten geri yükle", self.yedek_geri_yukle)
-        ust.addWidget(self._menu_dugme("Yedek", ym))
+        ust.addWidget(self._menu_dugme("Yedek", ym, "database"))
 
         vm = QtWidgets.QMenu(self)
         self._eylem(vm, "Son işlemi geri al (Ctrl+Z)", self.geri_al)
@@ -944,7 +1166,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(vm, "Dosya klasörleri (isteğe bağlı)...", self.klasorler)
         vm.addSeparator()
         self._eylem(vm, "Son silinenler (geri getir)...", self.silinenler_ac)
-        ust.addWidget(self._menu_dugme("Veri", vm))
+        ust.addWidget(self._menu_dugme("Veri", vm, "layers"))
 
         rm = QtWidgets.QMenu(self)
         self._eylem(rm, "Görünen liste (yazdır / PDF)", self.rapor_liste)
@@ -952,7 +1174,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(rm, "Görünen listeyi Excel'e aktar (CSV)", self.excel_aktar)
         rm.addSeparator()
         self._eylem(rm, "Rapor başlığı ve imza ayarları...", self.rapor_ayar_ac)
-        ust.addWidget(self._menu_dugme("Rapor", rm))
+        ust.addWidget(self._menu_dugme("Rapor", rm, "receipt"))
 
         em = QtWidgets.QMenu(self)
         tm = em.addMenu("Tema")
@@ -976,33 +1198,47 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.sutun_eylem = {}
         for k in ek.TV_COLS[1:]:
             self.sutun_eylem[k] = self._eylem(sm, ek.SUTUN_AD.get(k) or ek.LAB.get(k, k), self.sutun_uygula, kutulu=True)
-        ust.addWidget(self._menu_dugme("Ekran", em))
+        ust.addWidget(self._menu_dugme("Ekran", em, "sun"))
         ust.addStretch(1)
-        ana_duzen.addLayout(ust)
+        ana_duzen.addWidget(satir1)
 
         # --- görünüm + liste filtreleri
-        f2 = AkisDuzeni()
+        satir2 = QtWidgets.QWidget()
+        satir2.setObjectName("v3AracSatir")
+        f2 = AkisDuzeni(satir2, bosluk=8)
+        f2.setObjectName("v3KayitFiltreCubugu")
+        self._filtre_akisi = f2
         self.gorunum = QtWidgets.QComboBox()
+        self.gorunum.setObjectName("v3KayitGorunum")
+        self.gorunum.setMinimumHeight(30)
         self.gorunum.addItems(ek.GORUNUMLER)
-        self.gorunum.setMinimumWidth(230)
+        self.gorunum.setMinimumWidth(185)
         self.gorunum.activated.connect(lambda _: self.degis())
         f2.addWidget(cift(QtWidgets.QLabel("Görünüm:"), self.gorunum))
         self.lf = ListeFiltreleri(f2, self.degis)
-        f2.addWidget(self._dugme("Filtreleri Temizle", self.fil_temizle))
+        temizle_dugme = self._dugme("Filtreleri Temizle", self.fil_temizle, ikon_adi="filter")
         self.eksik = QtWidgets.QCheckBox("Dosyası eksik olanlar (✗)")
+        self.eksik.setObjectName("v3EksikDosyaFiltresi")
         self.eksik.toggled.connect(lambda _: self.degis())
-        f2.addWidget(self.eksik)
-        self.parsel_f = QtWidgets.QCheckBox("Pasif parsel (onay bekliyor)")
+        self.parsel_f = QtWidgets.QCheckBox("Pasif parsel")
+        self.parsel_f.setToolTip("Pasif parsel (onay bekliyor) kayıtlarını filtrele.")
+        self.parsel_f.setObjectName("v3PasifParselFiltresi")
         self.parsel_f.toggled.connect(lambda _: self.degis())
-        f2.addWidget(self.parsel_f)
+        # Temizle düğmesi ve iki onay kutusu tek grup: alt satıra birlikte geçer, kutu tek başına kalmaz
+        f2.addWidget(cift(temizle_dugme, self.eksik, self.parsel_f, bosluk=14))
         f2.addStretch(1)
-        ana_duzen.addLayout(f2)
+        ana_duzen.addWidget(satir2)
 
         # --- tarih aralığı + gecikme + kayıtlı filtreler
         self.ta = TarihAraligi(self.degis)
+        self.ta.setObjectName("v3KayitTarihFiltreleri")
+        self.ta.duzen._bosluk = 8
         self.gecik = QtWidgets.QCheckBox("Geciken işler")
+        self.gecik.setObjectName("v3GecikenIsFiltresi")
         self.gecik.toggled.connect(lambda _: self.degis())
         self.esik_kutu = QtWidgets.QSpinBox()
+        self.esik_kutu.setObjectName("v3GecikmeEsigi")
+        self.esik_kutu.setMinimumHeight(29)
         self.esik_kutu.setRange(1, 365)
         self.esik_kutu.setKeyboardTracking(False)
         try:
@@ -1013,14 +1249,15 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.ta.duzen.addWidget(cift(self.gecik, QtWidgets.QLabel("Eşik (gün):"), self.esik_kutu, bosluk=8))
         self.gm = QtWidgets.QMenu(self)
         self.gm.aboutToShow.connect(self.gm_doldur)
-        self.ta.duzen.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm))
-        self.ta.duzen.addWidget(self._dugme("Parsel Sorgu", self.parsel_sorgu_ac))
-        self.ta.duzen.addWidget(self._dugme("Pasif Parseller", self.pasif_liste_ac))
+        self.ta.duzen.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm, "filter"))
+        self.ta.duzen.addWidget(self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="search"))
+        self.ta.duzen.addWidget(self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="layers"))
         ana_duzen.addWidget(self.ta)
 
         # --- tablo + detay paneli
         self.model = KayitModel(self)
         self.tablo = QtWidgets.QTableView()
+        self.tablo.setObjectName("v3KayitTablosu")
         self.tablo.setModel(self.model)
         self.delegate = HucreDelegate(self)
         self.tablo.setItemDelegate(self.delegate)
@@ -1028,6 +1265,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tablo.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.tablo.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tablo.setShowGrid(False)
+        self.tablo.setAlternatingRowColors(True)
         self.tablo.setWordWrap(False)
         self.tablo.verticalHeader().setVisible(False)
         self.tablo.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
@@ -1043,12 +1281,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         hdr.sectionClicked.connect(self.baslik_tikla)
         self.tablo.pressed.connect(self._basildi)
         self.tablo.doubleClicked.connect(self.cift)
+        self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayisi_guncelle())
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.detay_guncelle())
         self.tablo.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tablo.customContextMenuRequested.connect(self.sag)
         self.tablo.viewport().installEventFilter(self)
 
         self.menu = QtWidgets.QMenu(self)
+        self.menu.setObjectName("v3KayitSagTikMenusu")
         self._eylem(self.menu, "Bu hücreyi düzenle (F2)", self.f2)
         self._eylem(self.menu, "Satırı formda düzenle", self.duzenle)
         self._eylem(self.menu, "Seçili satırları toplu güncelle...", self.toplu)
@@ -1062,9 +1302,13 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(self.menu, "Satırı sil", self.sil)
 
         self.detay = QtWidgets.QTextEdit()
-        self.detay.setObjectName("detay")
+        self.detay.setObjectName("v3KayitDetayPanel")
         self.detay.setReadOnly(True)
         self.detay.setMinimumWidth(260)
+        self.detay.setMaximumWidth(520)
+        self.detay.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.detay.document().setDocumentMargin(14)
+        self.detay.setPlaceholderText("Bir kayıt seçtiğinizde ayrıntıları burada görüntülenir.")
         self.bolme = QtWidgets.QSplitter(Qt.Orientation.Horizontal)
         self.bolme.addWidget(self.tablo)
         self.bolme.addWidget(self.detay)
@@ -1077,21 +1321,87 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addWidget(self.bolme, 1)
 
         # --- durum satırı + renk açıklaması
+        durum_satiri = QtWidgets.QHBoxLayout()
+        durum_satiri.setSpacing(10)
         self.durum_etiket = QtWidgets.QLabel()
-        ana_duzen.addWidget(self.durum_etiket)
-        lg = QtWidgets.QHBoxLayout()
-        lg.addWidget(QtWidgets.QLabel("Renkler:"))
+        self.durum_etiket.setObjectName("v3KayitDurumSatiri")
+        durum_satiri.addWidget(self.durum_etiket, 1)
+        self.secim_durum = QtWidgets.QLabel("0 kayıt seçili")
+        self.secim_durum.setObjectName("v3KayitSecimRozeti")
+        self.secim_durum.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.secim_durum.setMinimumWidth(112)
+        self.secim_durum.setToolTip("Ctrl ile tek tek, Shift ile aralık seçebilirsiniz.")
+        durum_satiri.addWidget(self.secim_durum)
+        ana_duzen.addLayout(durum_satiri)
+        lejant_cerceve = QtWidgets.QFrame()
+        lejant_cerceve.setObjectName("v3KayitLejant")
+        lg = QtWidgets.QHBoxLayout(lejant_cerceve)
+        lg.setContentsMargins(8, 5, 8, 5)
+        lg.setSpacing(8)
+        lejant_baslik = QtWidgets.QLabel("Durumlar:")
+        lejant_baslik.setObjectName("v3KayitLejantBaslik")
+        lg.addWidget(lejant_baslik)
         self.lejant = {}
         for ad in ek.DURUM_RENK:
             e = QtWidgets.QLabel(ad)
             e.setObjectName("hap")
             self.lejant[ad] = e
             lg.addWidget(e)
-        lg.addWidget(QtWidgets.QLabel("      Dosya:  ✓ var   ✗ yok   ? klasöre ulaşılamıyor"))
+        dosya_legend = QtWidgets.QLabel("Dosya:  ✓ var   ✗ yok   ? klasöre ulaşılamıyor")
+        dosya_legend.setObjectName("v3KayitDosyaLejant")
+        lg.addWidget(dosya_legend)
         lg.addStretch(1)
-        ana_duzen.addLayout(lg)
+        ana_duzen.addWidget(lejant_cerceve)
 
         self.tablo_yazi_uygula()
+        self._v3_nav_guncelle(self.nb.currentIndex())
+
+    def _v3_sidebar_toggle(self):
+        self.v3_sidebar_collapsed = not self.v3_sidebar_collapsed
+        self._v3_sidebar_uygula()
+
+    def _v3_sidebar_uygula(self):
+        dar = self.v3_sidebar_collapsed
+        self.v3_sidebar.setFixedWidth(76 if dar else 238)
+        self.v3_sidebar.layout().setContentsMargins(8 if dar else 12, 14, 8 if dar else 12, 14)
+        self.v3_sidebar_toggle.setText("☰" if dar else "☰  Menüyü daralt")
+        self.v3_sidebar_toggle.setToolTip("Menüyü genişlet" if dar else "Menüyü daralt")
+        self.v3_sidebar_toggle.setStyleSheet("""
+            QPushButton#v3SidebarToggle { color:#E7EFFD; background:#1C3C68;
+                border:1px solid #365782; border-radius:8px; padding:7px 8px;
+                text-align:center; font-weight:700; }
+            QPushButton#v3SidebarToggle:hover { background:#285486; border-color:#6C91C2; }
+        """)
+        self.v3_sidebar_brand.setText("◈" if dar else "◈  MUSTAFAKEMALPAŞA")
+        self.v3_sidebar_brand.setAlignment(Qt.AlignmentFlag.AlignCenter if dar else Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.v3_sidebar_brand_sub.setVisible(not dar)
+        for bolum in self.v3_sidebar_sections:
+            bolum.setVisible(not dar)
+        for dugme, _hedef in self.v3_nav_buttons:
+            dugme.setText(str(dugme.property("v3Icon")) if dar else str(dugme.property("v3FullText")))
+            dugme.setToolTip(str(dugme.property("v3FullText")).split("  ", 1)[-1] if dar else "")
+            dugme.setStyleSheet("text-align:center; padding:10px 2px;" if dar else "")
+        self.v3_sidebar_backup.setText("↓" if dar else str(self.v3_sidebar_backup.property("v3FullText")))
+        self.v3_sidebar_backup.setToolTip("Yedek Al")
+        self.v3_sidebar_backup.setStyleSheet("text-align:center; padding:8px 2px;" if dar else "")
+        self.v3_sidebar_footer.setVisible(not dar)
+
+    def _v3_navigate(self, hedef):
+        if hedef == "parsel":
+            self._v3_nav_sec("parsel")
+            self.parsel_sorgu_ac()
+            return
+        self.nb.setCurrentIndex(int(hedef))
+        self._v3_nav_guncelle(int(hedef))
+
+    def _v3_nav_sec(self, hedef):
+        for dugme, hedef_dugme in getattr(self, "v3_nav_buttons", []):
+            dugme.blockSignals(True)
+            dugme.setChecked(hedef_dugme == hedef)
+            dugme.blockSignals(False)
+
+    def _v3_nav_guncelle(self, indeks):
+        self._v3_nav_sec(indeks)
 
     def _kisayollar(self):
         def ks(tus, fonk, baglam=Qt.ShortcutContext.WindowShortcut, ust=None):
@@ -1119,6 +1429,29 @@ class AnaPencere(QtWidgets.QMainWindow):
                 return True
         return super().eventFilter(nesne, olay)
 
+    def resizeEvent(self, olay):
+        super().resizeEvent(olay)
+        if not hasattr(self, "_ust_akisi") or not hasattr(self, "_filtre_akisi"):
+            return
+        genis = self.width() >= 1500
+        bosluk = 14 if genis else 8
+        for duzen in (self._ust_akisi, self._filtre_akisi):
+            if duzen._bosluk != bosluk:
+                duzen._bosluk = bosluk
+                duzen.update()
+                duzen.invalidate()
+        if genis != getattr(self, "_v11_genis_mod", None):
+            app = QtWidgets.QApplication.instance()
+            if app is not None:
+                app.setStyleSheet(qss_yap(tema(), genis))
+            self._v11_genis_mod = genis
+
+    def _genel_ara_git(self):
+        """Üst arama: metni Kayıtlar sekmesindeki mevcut aramaya aktarır (arama/filtre mantığı aynı kalır)."""
+        self.nb.setCurrentIndex(0)
+        self.ara.setText(self.genel_ara.text())
+        self.ara.setFocus()
+
     def _sekme_degisti(self, i):
         if i == 1:
             self.grafikler.ciz_hepsi()
@@ -1131,7 +1464,24 @@ class AnaPencere(QtWidgets.QMainWindow):
         t = tema()
         app = QtWidgets.QApplication.instance()
         app.setPalette(palet_yap(t))
-        app.setStyleSheet(qss_yap(t))
+        genis = self.width() >= 1500
+        app.setStyleSheet(qss_yap(t, genis))
+        self._v11_genis_mod = genis
+        v11g.font_ata(app)
+        # Tema değişince mevcut ikonları da yeni metin rengine göre yeniden çiz.
+        for w in self.findChildren(QtWidgets.QAbstractButton):
+            anahtar = w.property("_v11_ikon")
+            if anahtar:
+                w.setIcon(ikon_ata(anahtar))
+        for a in self.findChildren(QtGui.QAction):
+            anahtar = a.property("_v11_ikon")
+            if anahtar:
+                a.setIcon(ikon_ata(anahtar, boyut=16))
+        self.nb.setTabIcon(0, ikon_ata("building", boyut=17))
+        self.nb.setTabIcon(1, ikon_ata("chart", boyut=17))
+        self.nb.setTabIcon(2, ikon_ata("folder", boyut=17))
+        
+        self.ara_ikon_eylem.setIcon(ikon_ata("search", boyut=16))
         self.tema_dugme.setText("◐  " + et.tema_adi(TEMA_ANAHTAR))  # tıklayınca sıradaki temaya geçer
         self.tema_dugme.setToolTip("Temayı değiştir (Ekran > Tema ile doğrudan seçebilirsiniz)")
         for k, a in self.tema_eylem.items():
@@ -1160,10 +1510,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.kart_guncelle(self.tum_kayitlar())  # kart sayılarının kırmızı rengi temaya göre yenilenir
 
     def tablo_yazi_uygula(self):
-        n = ek.TABLO_PUNTO
+        # V3 okunabilirlik: varsayılan yazıyı ve satır yüksekliğini sıkışık eski
+        # tablo ölçülerinden çıkar; kullanıcı Ctrl+/Ctrl- ile yine değiştirebilir.
+        n = max(9.5, float(ek.TABLO_PUNTO))
         self.tablo.setFont(et.font_yap(n))
-        self.tablo.horizontalHeader().setFont(et.font_yap(max(8.5, round(n * 0.85, 1)), kalin=True, aralik=0.5))
-        self.tablo.verticalHeader().setDefaultSectionSize(round(n * 2.8))
+        self.tablo.horizontalHeader().setFont(et.font_yap(max(9.0, round(n * 0.92, 1)), kalin=True, aralik=0.2))
+        self.tablo.verticalHeader().setDefaultSectionSize(max(30, round(n * 3.15)))
+        self.tablo.horizontalHeader().setMinimumHeight(38)
+        self.tablo.horizontalHeader().setDefaultSectionSize(112)
 
     def yazi_boyut(self, d):
         self.edit_kapat()
@@ -1207,7 +1561,11 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.detay_acik = self.detay_eylem.isChecked()
         self.detay.setVisible(self.detay_acik)
         if self.detay_acik:
-            self.bolme.setSizes([max(self.bolme.width() - 320, 400), 320])
+            # Paneli pencere genişliğine göre aç; dar ekranlarda tabloya da yeterli alan bırak.
+            toplam = max(self.bolme.width(), 620)
+            panel = min(420, max(280, int(toplam * 0.34)))
+            panel = min(panel, toplam - 340)
+            self.bolme.setSizes([toplam - panel, panel])
             self.detay_guncelle()
         if kaydet:
             ayar_yaz("detay", "1" if self.detay_acik else "0")
@@ -1216,31 +1574,93 @@ class AnaPencere(QtWidgets.QMainWindow):
         if not getattr(self, "detay_acik", False):
             return
         t = tema()
-        e = f"color:{t['SOLUK']};font-weight:bold;font-size:9pt"
-        dd = "font-size:11pt;margin-bottom:10px"
         sec = self.secili_satirlar()
-        h = []
+        renk = lambda k: t.get(k, t["METIN"])
+        stil = (
+            f"body{{font-family:'Segoe UI',Arial,sans-serif;color:{renk('METIN')};"
+            f"background:{renk('KART')};font-size:9pt;}}"
+            f".ust{{font-size:15pt;font-weight:700;color:{renk('METIN')};padding-bottom:3px;}}"
+            f".alt{{color:{renk('SOLUK')};font-size:9pt;padding-bottom:10px;}}"
+            f".bolum{{color:{renk('VURGU')};font-size:9pt;font-weight:700;padding:12px 2px 5px 2px;}}"
+            f".alan{{background:{renk('BASLIK')};border:1px solid {renk('KENAR')};"
+            f"border-radius:7px;padding:8px;}}"
+            f".etiket{{color:{renk('SOLUK')};font-size:8pt;font-weight:600;}}"
+            f".deger{{color:{renk('METIN')};font-size:10pt;font-weight:600;padding-top:3px;}}"
+            f".durum{{background:{renk('SEC')};color:{renk('VURGU')};padding:5px 9px;"
+            f"border-radius:8px;font-weight:700;}}"
+            f".bos{{color:{renk('SOLUK')};font-size:10pt;padding:18px 8px;}}"
+        )
+        h = [f"<html><head><style>{stil}</style></head><body>"]
         if not sec:
-            h.append(f"<span style='color:{t['SOLUK']}'>Ayrıntısını görmek için tablodan bir satır seçin.</span>")
+            h.append("<div class='ust'>Kayıt ayrıntıları</div>"
+                     "<div class='bos'>Ayrıntılarını görüntülemek için tablodan bir kayıt seçin.</div>")
         elif len(sec) > 1:
-            h.append(f"<span style='color:{t['SOLUK']}'>{len(sec)} kayıt seçili.<br><br>"
-                     "Birlikte değiştirmek için «Toplu Güncelle»yi kullanabilirsiniz.</span>")
+            h.append(f"<div class='ust'>{len(sec)} kayıt seçili</div>"
+                     "<div class='alt'>Seçili kayıtlar üzerinde toplu işlem yapmak için "
+                     "‘Toplu Güncelle’ komutunu kullanabilirsiniz.</div>")
+            h.append(f"<div class='alan'><span class='etiket'>SEÇİM</span>"
+                     f"<div class='deger'>{len(sec)} satır seçildi</div></div>")
         else:
             iid, d = sec[0]
 
-            def alan(ad, v):
-                h.append(f"<div style='{e}'>{ek.hesc(ad)}</div><div style='{dd}'>{ek.hesc(str(v or '–'))}</div>")
-            for k in ek.SHOWN:
-                alan(ek.LAB[k], d[k])
-            for k, ad in (("karar_ok", "Karar dosyası"), ("makbuz_ok", "Makbuz dosyası"), ("bekleme", "Bekleme (gün)")):
-                alan(ad, d[k])
+            def deger(k):
+                v = d.get(k) if hasattr(d, "get") else d[k]
+                return str(v).strip() if v not in (None, "") else "–"
+
+            def alan(k, baslik=None, v=None):
+                ad = baslik or ek.LAB.get(k, k.replace("_", " ").title())
+                val = deger(k) if v is None else (str(v).strip() or "–")
+                return (f"<td width='50%' valign='top'><div class='alan'>"
+                        f"<div class='etiket'>{ek.hesc(ad)}</div>"
+                        f"<div class='deger'>{ek.hesc(val)}</div></div></td>")
+
+            def bolum(baslik, anahtarlar):
+                h.append(f"<div class='bolum'>{ek.hesc(baslik)}</div><table width='100%' cellspacing='5'>")
+                for i in range(0, len(anahtarlar), 2):
+                    h.append("<tr>")
+                    h.append(alan(anahtarlar[i]))
+                    h.append(alan(anahtarlar[i + 1]) if i + 1 < len(anahtarlar) else "<td width='50%'></td>")
+                    h.append("</tr>")
+                h.append("</table>")
+
+            h.append("<div class='ust'>Kayıt ayrıntıları</div>")
+            mahalle = deger("mahalle")
+            parsel = deger("ada_parsel")
+            h.append(f"<div class='alt'>{ek.hesc(mahalle)} · Ada/Parsel: {ek.hesc(parsel)}</div>")
+            durum = deger("onay")
+            if durum != "–":
+                h.append(f"<p><span class='durum'>{ek.hesc(durum)}</span></p>")
+
+            bolum("İŞLEM BİLGİLERİ", ["mahalle", "ada_parsel", "islem", "muellif",
+                                     "encumen_tarihi", "karar_no", "karar_tarihi"])
+            bolum("ÜCRET VE ÖDEME", ["alinan_ucret", "makbuz_tarihi", "makbuz_no"])
+            bolum("SÜREÇ VE BELGELER", ["onay", "bekleme", "karar_ok", "makbuz_ok"])
+
+            aciklama = deger("aciklama")
+            h.append("<div class='bolum'>AÇIKLAMALAR</div>"
+                     f"<div class='alan'><div class='deger' style='font-weight:400'>{ek.hesc(aciklama)}</div></div>")
+
             pk = self.pk.get(iid)
             if pk:
-                for ad, v in (("Parsel durumu (TKGM)", d["parsel_durum"]), ("Sorgulanan parsel", pk["parsel_no"]),
-                              ("Alan / nitelik", f"{pk['alan'] or '–'} m² · {pk['nitelik'] or '–'}"),
-                              ("Yeni (aktif) parseller", d["parsel_yeni"]), ("TKGM açıklaması", pk["aciklama"]),
-                              ("Son parsel kontrolü", (pk["son_kontrol"] or "").replace("T", " ")[:16])):
-                    alan(ad, v)
+                h.append("<div class='bolum'>TKGM PARSEL BİLGİLERİ</div><table width='100%' cellspacing='5'><tr>")
+                tk = [
+                    ("Parsel durumu", d["parsel_durum"]),
+                    ("Sorgulanan parsel", pk["parsel_no"]),
+                    ("Alan / nitelik", f"{pk['alan'] or '–'} m² · {pk['nitelik'] or '–'}"),
+                    ("Yeni aktif parseller", d["parsel_yeni"]),
+                    ("TKGM açıklaması", pk["aciklama"]),
+                    ("Son kontrol", (pk["son_kontrol"] or "").replace("T", " ")[:16]),
+                ]
+                for i, (ad, val) in enumerate(tk):
+                    h.append("<td width='50%' valign='top'><div class='alan'>"
+                             f"<div class='etiket'>{ek.hesc(ad)}</div>"
+                             f"<div class='deger'>{ek.hesc(str(val or '–'))}</div></div></td>")
+                    if i % 2 == 1 and i < len(tk) - 1:
+                        h.append("</tr><tr>")
+                if len(tk) % 2:
+                    h.append("<td width='50%'></td>")
+                h.append("</tr></table>")
+        h.append("</body></html>")
         self.detay.setHtml("".join(h))
 
     def ayar_kaydet(self):
@@ -1391,6 +1811,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             dolu.sort(key=lambda r: ek.sort_key(k, r[1][k]), reverse=ters)
             rows = dolu + bos
         self.model.veri_ata(rows)
+        self.secim_sayisi_guncelle()
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
         self.kart_guncelle(tum)
@@ -1411,6 +1832,20 @@ class AnaPencere(QtWidgets.QMainWindow):
             r = self.model.satir_bul(iid)
             if r >= 0:
                 self.tablo.selectRow(r)
+
+    def secim_sayisi_guncelle(self):
+        """Ana kayıt tablosundaki çoklu seçimi daima görünür bir sayaçla bildir."""
+        if not hasattr(self, "secim_durum"):
+            return
+        adet = len(self.secili_satirlar())
+        self.secim_durum.setText(f"{adet} kayıt seçili")
+        self.secim_durum.setProperty("secimVar", adet > 0)
+        self.secim_durum.style().unpolish(self.secim_durum)
+        self.secim_durum.style().polish(self.secim_durum)
+        self.secim_durum.setToolTip(
+            "Seçili kayıtlar için Toplu Güncelle veya sağ tık menüsünü kullanabilirsiniz."
+            if adet else "Ctrl ile tek tek, Shift ile aralık seçin. Çoklu işlem için Toplu Güncelle'yi kullanın."
+        )
 
     def durum_guncelle(self):
         toplam = sum(ek.para(d["alinan_ucret"]) for _, d in self.model.rows)
@@ -1453,6 +1888,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.kartlar["gecik"].yaz(str(gecik), bool(gecik))
         self.kartlar["harc"].yaz(ek.para_yaz(harc, 0))
         self.kartlar["parsel"].yaz(str(parsel), bool(parsel))
+        self.anasayfa.guncelle(tum, {k: kt.sayi.text() for k, kt in self.kartlar.items()})
 
     def kart_tikla(self, a):
         self.filtre_sifirla()
@@ -1689,7 +2125,80 @@ class AnaPencere(QtWidgets.QMainWindow):
         return sek.takvim_sec(ust, metin)
 
     def zincir_detay(self, k):
-        """Parsel hareket listesi penceresi (Özet / Tablo / Grafik)."""
+        """Fen ve Pasif Parseller ekranlarından kayıtlı TKGM detaylarını açar."""
+        # Fen kaydı zincir özetini tutar; geometri ve ham parsel yanıtı parsel_kayitlari.db'dedir.
+        # Aynı kayıt bulunduğunda Parsel Sorgu'nun tam detay penceresini kullan (Özet/Harita/Hareketler/Grafik).
+        try:
+            import sqlite3
+            import parsel_sorgu_modulu as ps
+
+            z = ek.zincir_coz(k.get("zincir"))
+            kok_no = (z or {}).get("kok", {}).get("no") or k.get("parsel_no") or ""
+            adaylar = []
+            for a, p in (k.get("eski") or []):
+                adaylar.append(ps.parsel_kimligi(a, p))
+            if kok_no and kok_no not in adaylar:
+                adaylar.insert(0, kok_no)
+
+            satir = None
+            if os.path.exists(str(ps.DB_PATH)):
+                con = sqlite3.connect(str(ps.DB_PATH), timeout=8)
+                con.row_factory = sqlite3.Row
+                try:
+                    bulunanlar = []
+                    if k.get("work_id"):
+                        try:
+                            bulunanlar = con.execute(
+                                "SELECT DISTINCT p.* FROM parcels p "
+                                "JOIN is_parsel_bag b ON p.il=b.il AND p.ilce=b.ilce AND "
+                                "p.mahalle=b.mahalle AND p.ada=b.ada AND p.parsel=b.parsel "
+                                "WHERE b.work_id=? ORDER BY p.updated DESC",
+                                (k["work_id"],)
+                            ).fetchall()
+                        except sqlite3.Error:
+                            bulunanlar = []
+                    if not bulunanlar and kok_no:
+                        if "/" in str(kok_no):
+                            ada, parsel = str(kok_no).split("/", 1)
+                        else:
+                            ada, parsel = "0", str(kok_no)
+                        bulunanlar = con.execute(
+                            "SELECT * FROM parcels WHERE ada=? AND parsel=? "
+                            "AND (mahalle=? OR tkgm_mahalle=?) ORDER BY updated DESC",
+                            (ada, parsel, k.get("mahalle") or "", k.get("mahalle") or "")
+                        ).fetchall()
+                    if not bulunanlar and adaylar:
+                        for no in adaylar:
+                            if "/" in str(no):
+                                ada, parsel = str(no).split("/", 1)
+                            else:
+                                ada, parsel = "0", str(no)
+                            bulunanlar = con.execute(
+                                "SELECT * FROM parcels WHERE ada=? AND parsel=? "
+                                "AND (mahalle=? OR tkgm_mahalle=?) ORDER BY updated DESC",
+                                (ada, parsel, k.get("mahalle") or "", k.get("mahalle") or "")
+                            ).fetchall()
+                            if bulunanlar:
+                                break
+                    if bulunanlar:
+                        if kok_no:
+                            satir = next((dict(x) for x in bulunanlar
+                                          if ps.parsel_kimligi(x["ada"], x["parsel"]) == kok_no), None)
+                        if satir is None:
+                            satir = dict(bulunanlar[0])
+                finally:
+                    con.close()
+
+            if satir:
+                ilgili = [ps.parsel_kimligi(a, p) for a, p in (k.get("eski") or [])]
+                ps.Detay(self, satir, ilgili=ilgili).exec()
+                return
+        except Exception as ex:
+            # Tam TKGM kaydı yoksa veya eski bir Fen girdisiyse mevcut Fen detayını açmaya devam et.
+            try:
+                self.bildir(f"TKGM harita verisi bulunamadı; kayıtlı Fen detayları açılıyor ({ex})", 5000)
+            except Exception:
+                pass
         sek.ZincirDetay(self, k).exec()
 
     def sec_idler(self, idler):
