@@ -1099,13 +1099,13 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addLayout(kr)
 
         # --- arama + düğmeler + menüler
-        ust = AkisDuzeni()
+        ust = AkisDuzeni(bosluk=5)
         ust.setObjectName("v3KayitAracCubugu")
         self._ust_akisi = ust
         self.ara = AraKutu()
         self.ara.setObjectName("v3KayitArama")
-        self.ara.setMinimumHeight(36)
-        self.ara.setMinimumWidth(230)
+        self.ara.setMinimumHeight(30)
+        self.ara.setMinimumWidth(190)
         self.ara.setClearButtonEnabled(True)
         self.ara_ikon_eylem = self.ara.addAction(ikon_ata("search", boyut=16), QtWidgets.QLineEdit.ActionPosition.LeadingPosition)
         self.ara.setPlaceholderText("Kayıtlarda ara...")
@@ -1172,14 +1172,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana_duzen.addLayout(ust)
 
         # --- görünüm + liste filtreleri
-        f2 = AkisDuzeni()
+        f2 = AkisDuzeni(bosluk=5)
         f2.setObjectName("v3KayitFiltreCubugu")
         self._filtre_akisi = f2
         self.gorunum = QtWidgets.QComboBox()
         self.gorunum.setObjectName("v3KayitGorunum")
-        self.gorunum.setMinimumHeight(36)
+        self.gorunum.setMinimumHeight(30)
         self.gorunum.addItems(ek.GORUNUMLER)
-        self.gorunum.setMinimumWidth(230)
+        self.gorunum.setMinimumWidth(185)
         self.gorunum.activated.connect(lambda _: self.degis())
         f2.addWidget(cift(QtWidgets.QLabel("Görünüm:"), self.gorunum))
         self.lf = ListeFiltreleri(f2, self.degis)
@@ -1188,7 +1188,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.eksik.setObjectName("v3EksikDosyaFiltresi")
         self.eksik.toggled.connect(lambda _: self.degis())
         f2.addWidget(self.eksik)
-        self.parsel_f = QtWidgets.QCheckBox("Pasif parsel (onay bekliyor)")
+        self.parsel_f = QtWidgets.QCheckBox("Pasif parsel")
+        self.parsel_f.setToolTip("Pasif parsel (onay bekliyor) kayıtlarını filtrele.")
         self.parsel_f.setObjectName("v3PasifParselFiltresi")
         self.parsel_f.toggled.connect(lambda _: self.degis())
         f2.addWidget(self.parsel_f)
@@ -1198,12 +1199,13 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- tarih aralığı + gecikme + kayıtlı filtreler
         self.ta = TarihAraligi(self.degis)
         self.ta.setObjectName("v3KayitTarihFiltreleri")
+        self.ta.duzen._bosluk = 5
         self.gecik = QtWidgets.QCheckBox("Geciken işler")
         self.gecik.setObjectName("v3GecikenIsFiltresi")
         self.gecik.toggled.connect(lambda _: self.degis())
         self.esik_kutu = QtWidgets.QSpinBox()
         self.esik_kutu.setObjectName("v3GecikmeEsigi")
-        self.esik_kutu.setMinimumHeight(34)
+        self.esik_kutu.setMinimumHeight(29)
         self.esik_kutu.setRange(1, 365)
         self.esik_kutu.setKeyboardTracking(False)
         try:
