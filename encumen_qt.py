@@ -899,10 +899,12 @@ class AnaPencere(QtWidgets.QMainWindow):
         if ikon_adi:
             b.setIcon(ikon_ata(ikon_adi))
             b.setProperty("_v11_ikon", ikon_adi)
-            b.setIconSize(QtCore.QSize(17, 17))
+            b.setIconSize(QtCore.QSize(14, 14))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         b.setMenu(menu)
+        b.setFixedHeight(29)
+        b.setMaximumWidth(94)
         return b
 
     def _dugme(self, metin, fonk, ad="", aktif=True, ikon_adi=None):
@@ -910,9 +912,11 @@ class AnaPencere(QtWidgets.QMainWindow):
         if ikon_adi:
             b.setIcon(ikon_ata(ikon_adi))
             b.setProperty("_v11_ikon", ikon_adi)
-            b.setIconSize(QtCore.QSize(17, 17))
+            b.setIconSize(QtCore.QSize(14, 14))
         if ad:
             b.setObjectName(ad)
+        b.setFixedHeight(29)
+        b.setMaximumWidth(142)
         if aktif:
             b.clicked.connect(lambda _=False, f=fonk: f())
         else:
