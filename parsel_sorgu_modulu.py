@@ -3831,7 +3831,7 @@ class App(QMainWindow):
         self.tree.setWordWrap(False)
         bs = self.tree.horizontalHeader()
         bs.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        bs.setStretchLastSection(False)
+        bs.setStretchLastSection(True)
         # V2: kullanıcı sağ tık menüsünden görmek istediği sütunları seçebilir.
         bs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         bs.customContextMenuRequested.connect(self.sutun_menusu_ac)
@@ -4440,16 +4440,24 @@ class App(QMainWindow):
 
 
     def parsel_panel_gorunurlugu(self, gorunur):
-        """Sağdaki bilgi panelini kapatınca tablo tüm kullanılabilir genişliği alır."""
+        """Panel kapanınca tabloyu kalan alanın tamamına yayar."""
         self.parsel_panel.setVisible(gorunur)
         self.parsel_panel_toggle.setText("Bilgi panelini gizle" if gorunur else "Bilgi panelini göster")
         self.parsel_splitter.setCollapsible(1, True)
-        if gorunur:
-            self.parsel_splitter.setSizes([max(700, self.parsel_splitter.width() - 310), 300])
-        else:
-            self.parsel_splitter.setSizes([self.parsel_splitter.width(), 0])
-        self.tree.updateGeometry()
-        self.parsel_splitter.updateGeometry()
+
+        def genisligi_uygula():
+            toplam = max(self.parsel_splitter.width(), 600)
+            if gorunur:
+                panel = min(340, max(270, int(toplam * 0.23)))
+                self.parsel_splitter.setSizes([toplam - panel, panel])
+            else:
+                self.parsel_splitter.setSizes([toplam, 0])
+            self.tree.horizontalHeader().setStretchLastSection(True)
+            self.tree.updateGeometry()
+            self.parsel_splitter.updateGeometry()
+
+        # Qt yerleşimi tamamlandıktan sonra gerçek splitter genişliğini uygula.
+        QTimer.singleShot(0, genisligi_uygula)
 
     def parsel_panel_guncelle(self, current=None, previous=None):
         """Seçili satırın özetini tablo yanında gösterir; TKGM'ye yeni istek göndermez."""
