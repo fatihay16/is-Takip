@@ -1124,12 +1124,11 @@ class FenSekmesi(QtWidgets.QWidget):
         ]
         for metin, komut, satir, sutun, vurgu in fen_araclari:
             dugme = _dugme(metin, komut, "vurgu" if vurgu else None)
-            dugme.setMinimumHeight(35)
-            ey.addWidget(dugme, satir, sutun)
-        ey.setColumnStretch(0, 1)
-        ey.setColumnStretch(1, 1)
-        ey.setColumnStretch(2, 1)
-        ey.setColumnStretch(3, 1)
+            dugme.setObjectName("v3FenIslemDugmesi")
+            dugme.setFixedSize(190, 32)
+            dugme.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed, QtWidgets.QSizePolicy.Policy.Fixed)
+            ey.addWidget(dugme, satir, sutun, alignment=QtCore.Qt.AlignmentFlag.AlignLeft)
+        # Düğmeler metne göre doğal genişlikte kalır; tüm satırı kaplamaz.
         v.addWidget(islem_karti)
         bilgi = QtWidgets.QLabel("Eski ya da yeni parsel numarasını yazın; ikisinde de ararım. Adası olmayan parseller için ada 0 "
                                  "(boş bırakırsanız tüm adalarda aranır). Mahalle boşsa tüm mahalleler taranır. Kayıtlar Parsel Sorgu "
