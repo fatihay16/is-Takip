@@ -3898,6 +3898,15 @@ class App(QMainWindow):
         self.parsel_splitter.setStretchFactor(0, 1)
         self.parsel_splitter.setStretchFactor(1, 0)
         self.parsel_splitter.setSizes([930, 340])
+        panel_arac = QHBoxLayout()
+        panel_arac.addStretch(1)
+        self.parsel_panel_toggle = QPushButton("Bilgi panelini gizle")
+        self.parsel_panel_toggle.setCheckable(True)
+        self.parsel_panel_toggle.setChecked(True)
+        self.parsel_panel_toggle.setToolTip("Sağdaki seçili parsel bilgi kartını açıp kapatır.")
+        self.parsel_panel_toggle.toggled.connect(self.parsel_panel_gorunurlugu)
+        panel_arac.addWidget(self.parsel_panel_toggle)
+        ana.addLayout(panel_arac)
         ana.addWidget(self.parsel_splitter, 1)
         self.tree.selectionModel().currentRowChanged.connect(self.parsel_panel_guncelle)
         self.tree.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayaci_guncelle())
@@ -4425,6 +4434,16 @@ class App(QMainWindow):
                 if no and no != kok and no not in out:
                     out.append(no)
         return out
+
+
+    def parsel_panel_gorunurlugu(self, gorunur):
+        """Sağdaki parsel bilgi kartını kullanıcı isteğine göre açıp kapatır."""
+        self.parsel_panel.setVisible(gorunur)
+        self.parsel_panel_toggle.setText("Bilgi panelini gizle" if gorunur else "Bilgi panelini göster")
+        if gorunur:
+            self.parsel_splitter.setSizes([930, 340])
+        else:
+            self.parsel_splitter.setSizes([1, 0])
 
     def parsel_panel_guncelle(self, current=None, previous=None):
         """Seçili satırın özetini tablo yanında gösterir; TKGM'ye yeni istek göndermez."""
