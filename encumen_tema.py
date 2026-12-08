@@ -389,6 +389,27 @@ QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
 QWidget#v3KayitTarihFiltreleri {{
     background:transparent;
 }}
+/* Ana kayıt ekranı: dikey alanı tabloya bırak, araçları kompakt tut. */
+QWidget#v3KayitAracCubugu QPushButton,
+QWidget#v3KayitAracCubugu QToolButton,
+QWidget#v3KayitFiltreCubugu QPushButton,
+QWidget#v3KayitTarihFiltreleri QPushButton,
+QWidget#v3KayitTarihFiltreleri QToolButton {{
+    min-height:27px; max-height:30px; padding:3px 8px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QWidget#v3KayitAracCubugu QLineEdit,
+QWidget#v3KayitFiltreCubugu QComboBox,
+QWidget#v3KayitTarihFiltreleri QComboBox,
+QWidget#v3KayitTarihFiltreleri QLineEdit,
+QWidget#v3KayitTarihFiltreleri QSpinBox {{
+    min-height:26px; max-height:30px; padding:3px 6px;
+    border-radius:6px; font-size:8.5pt;
+}}
+QWidget#v3KayitFiltreCubugu QCheckBox,
+QWidget#v3KayitTarihFiltreleri QCheckBox {{
+    spacing:5px; padding:1px 2px; font-size:8.5pt;
+}}
 QLabel#v3KayitSecimRozeti {{
     background:{t['BASLIK']}; color:{t['SOLUK']};
     border:1px solid {t['KENAR']}; border-radius:9px;
