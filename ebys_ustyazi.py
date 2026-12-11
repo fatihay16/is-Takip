@@ -82,7 +82,7 @@ def _tarih_duzelt(metin):
 
 
 def aktarim_verisi(kayit, kayit_id, parseller):
-    mahalle = str(kayit.get("mahalle") or "").strip()
+    mahalle = str(kayit.get("mahalle") or "").strip().capitalize()
     encumen_tarihi = _tarih_duzelt(kayit.get("encumen_tarihi"))
     karar_no = str(kayit.get("karar_no") or "").strip()
     parseller = _parselleri_sirala(parseller)
