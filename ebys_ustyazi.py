@@ -196,6 +196,3 @@ class UstyaziDialog(QtWidgets.QDialog):
 
     def kopyala(self):
         QtWidgets.QApplication.clipboard().setText(self.kod)
-        QtWidgets.QMessageBox.information(
-            self, "Kopyalandı", "EBYS aktarım kodu panoya kopyalandı."
-        )
