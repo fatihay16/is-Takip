@@ -47,6 +47,7 @@ import encumen_tema as et  # görünüm jetonları (renk/QSS); iş mantığı i�
 import v11_gorsel as v11g  # alternatif-tema tasarım katmanı; yalnızca görünüm
 import v11_ikonlar as v11i  # tema renkli vektörel ikonlar
 import v3_anasayfa as v3a  # Ana Sayfa (halka grafik, mahalle istatistikleri); yalnızca görünüm
+import ebys_ustyazi as eu  # İş Takip -> EBYS üstyazı aktarımı; bağımsız yardımcı pencere
 
 YAKINDA = "Bu pencere bir sonraki aşamada PySide6'ya taşınacak. Şimdilik eski programda (encumen_kayit.py) kullanılabilir."
 
@@ -1148,6 +1149,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         ust.addWidget(self._dugme("Sil", self.sil, "tehlike", ikon_adi="trash"))
         ust.addWidget(self._dugme("Kararı Aç", lambda: self.ac("karar"), ikon_adi="folder"))
         ust.addWidget(self._dugme("Makbuzu Aç", lambda: self.ac("makbuz"), ikon_adi="receipt"))
+        ust.addWidget(self._dugme("EBYS Üstyazı", self.ebys_ustyazi_ac, ikon_adi="file-text"))
 
         ym = QtWidgets.QMenu(self)
         self._eylem(ym, "Şimdi yedekle", self.yedek_simdi)
@@ -2032,6 +2034,27 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.bilgi("Uyarı", "Bu işlem için tek bir satır seçin.")
             return None
         return x[0]
+
+    def ebys_ustyazi_ac(self):
+        """Seçili, tescillendi durumundaki kayıttan EBYS aktarım kodu üretir."""
+        iid = self.sec()
+        if iid is None:
+            return
+        satirlar = ek.q(f"SELECT {','.join(ek.KEYS)} FROM kayit WHERE id=?", (iid,))
+        if not satirlar:
+            self.bilgi("EBYS Üstyazı", "Seçilen kayıt bulunamadı. Listeyi yenileyip tekrar deneyin.")
+            return
+        kayit = dict(zip(ek.KEYS, [v or "" for v in satirlar[0]]))
+        if not ek.tr_lower(kayit.get("onay", "").strip()).startswith("tescillendi"):
+            self.bilgi("EBYS Üstyazı", "Bu işlem yalnızca Onay Durumu 'Tescillendi' olan tamamlanmış kayıtlar için kullanılabilir.")
+            return
+        try:
+            parseller = ek.parselleri_coz(kayit.get("ada_parsel", ""))
+            pencere = eu.UstyaziDialog(self, kayit, iid, parseller)
+        except ValueError as ex:
+            self.bilgi("EBYS Üstyazı", str(ex))
+            return
+        pencere.exec()
 
     def _basildi(self, index):
         self.edit_kapat()
