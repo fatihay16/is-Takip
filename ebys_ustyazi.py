@@ -148,8 +148,8 @@ class UstyaziDialog(QtWidgets.QDialog):
         baslik.setStyleSheet("font-size:18px;font-weight:700;")
         ana.addWidget(baslik)
         aciklama = QtWidgets.QLabel(
-            "Bilgiler seçilen tamamlanmış kayıttan oluşturuldu. Kodu kopyalayıp EBYS uzantısındaki "
-            "İş Takip aktarım alanına yapıştırın."
+            "Bilgiler seçilen tamamlanmış kayıttan oluşturuldu. Kodu kopyalayın; EBYS uzantısına bir sonraki aşamada eklenecek "
+            "İş Takip aktarım alanına yapıştıracağız."
         )
         aciklama.setWordWrap(True)
         ana.addWidget(aciklama)
