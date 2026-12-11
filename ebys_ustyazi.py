@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """İş Takip -> EBYS üstyazı aktarımı.
 
-Bu modül yalnızca seçilen, tescillendi durumundaki iş kaydından aktarım metni
+Bu modül yalnızca seçilen iş kaydından, kayıt durumuna bakmadan aktarım metni
 ve EBYS uzantısının okuyacağı taşınabilir kodu üretir. Veritabanına yazmaz.
 """
 import base64
@@ -148,7 +148,7 @@ class UstyaziDialog(QtWidgets.QDialog):
         baslik.setStyleSheet("font-size:18px;font-weight:700;")
         ana.addWidget(baslik)
         aciklama = QtWidgets.QLabel(
-            "Bilgiler seçilen tamamlanmış kayıttan oluşturuldu. Kodu kopyalayın; EBYS uzantısına bir sonraki aşamada eklenecek "
+            "Bilgiler seçtiğiniz satırdaki kayıttan oluşturuldu. Kodu kopyalayın; EBYS uzantısına bir sonraki aşamada eklenecek "
             "İş Takip aktarım alanına yapıştıracağız."
         )
         aciklama.setWordWrap(True)
