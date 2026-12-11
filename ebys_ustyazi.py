@@ -100,10 +100,9 @@ def aktarim_verisi(kayit, kayit_id, parseller):
     parsel_ifadesi = _govde_parsel(parseller)
     govde = (
         f"Belediye Encümeninin {encumen_tarihi} tarih ve {karar_no} sayılı kararı ile "
-        f"onaylamış olduğu İlçenin\n"
-        f"{mahalle} Mahallesi {parsel_ifadesi} 3194 sayılı İmar Kanunu'nun 15 ve 16. "
-        f"maddeleri gereğince\n"
-        f"hazırlanan imar uygulaması dosyasının tescili için gereğinin yapılmasını arz ve rica ederim."
+        f"onaylamış olduğu İlçenin {mahalle} Mahallesi {parsel_ifadesi} "
+        f"3194 sayılı İmar Kanunu'nun 15 ve 16. maddeleri gereğince hazırlanan "
+        f"imar uygulaması dosyasının tescili için gereğinin yapılmasını arz ve rica ederim."
     )
 
     en_kucuk_ada, en_kucuk_parsel = parseller[0]
