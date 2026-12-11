@@ -2036,7 +2036,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         return x[0]
 
     def ebys_ustyazi_ac(self):
-        """Seçili, tescillendi durumundaki kayıttan EBYS aktarım kodu üretir."""
+        """Seçili satırdaki kayıttan, durumuna bakmadan EBYS aktarım kodu üretir."""
         iid = self.sec()
         if iid is None:
             return
@@ -2045,9 +2045,6 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.bilgi("EBYS Üstyazı", "Seçilen kayıt bulunamadı. Listeyi yenileyip tekrar deneyin.")
             return
         kayit = dict(zip(ek.KEYS, [v or "" for v in satirlar[0]]))
-        if not ek.tr_lower(kayit.get("onay", "").strip()).startswith("tescillendi"):
-            self.bilgi("EBYS Üstyazı", "Bu işlem yalnızca Onay Durumu 'Tescillendi' olan tamamlanmış kayıtlar için kullanılabilir.")
-            return
         try:
             parseller = ek.parselleri_coz(kayit.get("ada_parsel", ""))
             pencere = eu.UstyaziDialog(self, kayit, iid, parseller)
