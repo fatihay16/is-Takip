@@ -70,6 +70,17 @@ def _govde_parsel(parseller):
     return _liste_turkce(bolumler) + " parsellerin"
 
 
+def _turkce_baslik(metin):
+    """Türkçe mahalle adını, birleşik nokta karakteri üretmeden başlık biçimine çevirir."""
+    metin = str(metin or "").strip()
+    if not metin:
+        return ""
+    kucuk = metin.translate(str.maketrans({"I": "ı", "İ": "i"})).lower()
+    kucuk = kucuk.replace("\u0307", "")
+    ilk = {"i": "İ", "ı": "I"}.get(kucuk[0], kucuk[0].upper())
+    return ilk + kucuk[1:]
+
+
 def _tarih_duzelt(metin):
     metin = str(metin or "").strip()
     es = re.fullmatch(r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})", metin)
@@ -82,7 +93,7 @@ def _tarih_duzelt(metin):
 
 
 def aktarim_verisi(kayit, kayit_id, parseller):
-    mahalle = str(kayit.get("mahalle") or "").strip().capitalize()
+    mahalle = _turkce_baslik(kayit.get("mahalle") or "")
     encumen_tarihi = _tarih_duzelt(kayit.get("encumen_tarihi"))
     karar_no = str(kayit.get("karar_no") or "").strip()
     parseller = _parselleri_sirala(parseller)
