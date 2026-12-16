@@ -28,7 +28,7 @@ TV_COLS = ["sira"] + SHOWN + ["karar_ok", "makbuz_ok", "bekleme", "parsel_durum"
 DURUM_RENK = {"Tescilde Bekliyor": "#d4f0d4", "Ödeme Bekleniyor": "#fff2b8", "Encümene Girdi": "#d3e5ff",
               "Encümene Yazıldı": "#ffdcb8", "Görüş Soruldu": "#e8d6f5",
               "Tescillendi": "#bfe9e4", "Askıda Kaldı": "#e5e7eb", "İptal": "#fecaca"}
-GORUNUMLER = ["Aktif işler", "Tümü (arşiv dahil)", "Sadece arşiv (Tescillendi/Askıda/İptal)"]
+GORUNUMLER = ["Aktif işler", "Tümü (arşiv dahil)", "Sadece arşiv (Tescillendi/Askıda/İptal)", "Diğer durumlar (tescil/askı/iptal hariç)"]
 BAZI_GORUNUM = {  # hazır kayıtlı filtreler
     "Ödeme bekleyenler": {"lf": {"onay": "Ödeme Bekleniyor"}},
     "Bu ay encümen": {"gorunum": GORUNUMLER[1], "alan": "Encümen Tarih", "preset": "Bu ay"},
@@ -191,6 +191,12 @@ def bekleme_gun(d, bugun):
 
 def arsiv_mi(onay):
     return tr_lower((onay or "").strip()).startswith(("tescillendi", "askıda", "iptal"))
+
+
+def tescil_takibi_disinda_mi(onay):
+    """Tescilde bekliyor, tescillendi, askıda veya iptal durumlarını dışarıda bırakır."""
+    durum = tr_lower((onay or "").strip())
+    return durum.startswith(("tescilde bekliyor", "tescillendi", "askıda", "iptal"))
 
 
 def tarih_oku(v):

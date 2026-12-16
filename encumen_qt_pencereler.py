@@ -254,22 +254,34 @@ class Form(QtWidgets.QDialog):
             return
         oi = ek.KEYS.index("onay")
         try:
-            if self.rid:
-                self.app.undo_onceki("Kayıt düzenleme", [self.rid])
-                eski = (ek.q("SELECT onay FROM kayit WHERE id=?", (self.rid,)) or [[""]])[0][0] or ""
-                if vals[oi] != eski:
-                    ek.q("UPDATE kayit SET durum_tarihi=? WHERE id=?", (ek.bugun_str(), self.rid))
-                ek.q(f"UPDATE kayit SET {','.join(k + '=?' for k in ek.KEYS)} WHERE id=?", vals + [self.rid])
-                hedef = self.rid
-            else:
-                ek.q(f"INSERT INTO kayit ({','.join(ek.KEYS)},durum_tarihi) VALUES ({','.join('?' * (len(ek.KEYS) + 1))})",
-                     vals + [ek.bugun_str() if vals[oi] else ""])
-                hedef = ek.q("SELECT MAX(id) FROM kayit")[0][0]
-                self.app.undo_ekle("Yeni kayıt", [hedef])
-            for k, t in ek.LISTE_ALAN.items():  # listede olmayan yeni değeri listeye ekle (düzeltilmiş değerle)
-                v = vals[ek.KEYS.index(k)]
-                if v:
-                    ek.q("INSERT OR IGNORE INTO liste VALUES (?,?)", (t, v))
+            # Kayıt alanları ve kullanılan listeler tek SQLite bağlantısı/transaction ile yazılır.
+            # Böylece her alan için ayrı bağlantı açıp kapatma maliyeti oluşmaz.
+            con = sqlite3.connect(ek.DB)
+            try:
+                with con:
+                    if self.rid:
+                        self.app.undo_onceki("Kayıt düzenleme", [self.rid])
+                        eski = (con.execute("SELECT onay FROM kayit WHERE id=?", (self.rid,)).fetchone() or [""])[0] or ""
+                        if vals[oi] != eski:
+                            con.execute("UPDATE kayit SET durum_tarihi=? WHERE id=?", (ek.bugun_str(), self.rid))
+                        con.execute(f"UPDATE kayit SET {','.join(k + '=?' for k in ek.KEYS)} WHERE id=?",
+                                     vals + [self.rid])
+                        hedef = self.rid
+                    else:
+                        cur = con.execute(
+                            f"INSERT INTO kayit ({','.join(ek.KEYS)},durum_tarihi) VALUES ({','.join('?' * (len(ek.KEYS) + 1))})",
+                            vals + [ek.bugun_str() if vals[oi] else ""])
+                        hedef = cur.lastrowid
+                        self.app.undo_ekle("Yeni kayıt", [hedef])
+                    liste_verileri = []
+                    for k, t in ek.LISTE_ALAN.items():
+                        v = vals[ek.KEYS.index(k)]
+                        if v:
+                            liste_verileri.append((t, v))
+                    if liste_verileri:
+                        con.executemany("INSERT OR IGNORE INTO liste VALUES (?,?)", liste_verileri)
+            finally:
+                con.close()
         except sqlite3.Error as ex:
             self.app.hata("Kayıt", f"Kayıt veritabanına yazılamadı:\n{ex}")
             return

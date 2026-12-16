@@ -47,6 +47,7 @@ import encumen_tema as et  # görünüm jetonları (renk/QSS); iş mantığı i�
 import v11_gorsel as v11g  # alternatif-tema tasarım katmanı; yalnızca görünüm
 import v11_ikonlar as v11i  # tema renkli vektörel ikonlar
 import v3_anasayfa as v3a  # Ana Sayfa (halka grafik, mahalle istatistikleri); yalnızca görünüm
+import ebys_ustyazi as eu  # İş Takip -> EBYS üstyazı aktarımı; bağımsız yardımcı pencere
 
 YAKINDA = "Bu pencere bir sonraki aşamada PySide6'ya taşınacak. Şimdilik eski programda (encumen_kayit.py) kullanılabilir."
 
@@ -1148,6 +1149,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         ust.addWidget(self._dugme("Sil", self.sil, "tehlike", ikon_adi="trash"))
         ust.addWidget(self._dugme("Kararı Aç", lambda: self.ac("karar"), ikon_adi="folder"))
         ust.addWidget(self._dugme("Makbuzu Aç", lambda: self.ac("makbuz"), ikon_adi="receipt"))
+        ust.addWidget(self._dugme("EBYS Üstyazı", self.ebys_ustyazi_ac, ikon_adi="file-text"))
 
         ym = QtWidgets.QMenu(self)
         self._eylem(ym, "Şimdi yedekle", self.yedek_simdi)
@@ -1280,6 +1282,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         hdr.sectionResized.connect(self._kolon_boyut)
         hdr.sectionClicked.connect(self.baslik_tikla)
         self.tablo.pressed.connect(self._basildi)
+        self.tablo.clicked.connect(self.durum_hizli_secim)
         self.tablo.doubleClicked.connect(self.cift)
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayisi_guncelle())
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.detay_guncelle())
@@ -1769,6 +1772,8 @@ class AnaPencere(QtWidgets.QMainWindow):
                 return False
             if g == ek.GORUNUMLER[2] and not ek.arsiv_mi(d["onay"]):
                 return False
+            if g == ek.GORUNUMLER[3] and ek.tescil_takibi_disinda_mi(d["onay"]):
+                return False
         if self.eksik.isChecked() and "✗" not in (d["karar_ok"], d["makbuz_ok"]):
             return False
         if self.gecik.isChecked() and not self.geciken(d):
@@ -1796,8 +1801,16 @@ class AnaPencere(QtWidgets.QMainWindow):
         return sonuc
 
     def load(self, hizli=False):
-        """hizli=True: yalnızca filtre/arama/sıralama değişti, veri değişmedi. Veritabanı yeniden okunmaz,
-        Fen senkronu, grafikler, kartlar ve Ana Sayfa yeniden hesaplanmaz (önbellekteki kayıtlar kullanılır)."""
+        """Veriyi yeniler; model sıfırlansa da seçili kayıt kimliklerini korur."""
+        # Model reseti seçimi düşürür. Önce seçili kayıtların kimliklerini ve odaktaki satırı sakla.
+        secili_ids = self.sel_ids() if hasattr(self, "model") else []
+        odak_iid = None
+        if hasattr(self, "tablo") and self.tablo.currentIndex().isValid():
+            rr = self.tablo.currentIndex().row()
+            if 0 <= rr < len(self.model.rows):
+                odak_iid = self.model.rows[rr][0]
+        kaydirma = self.tablo.verticalScrollBar().value() if hasattr(self, "tablo") else 0
+
         self.edit_kapat()
         onbellek = getattr(self, "_tum_onbellek", None)
         hizli = bool(hizli and onbellek is not None)
@@ -1816,7 +1829,28 @@ class AnaPencere(QtWidgets.QMainWindow):
             bos = [r for r in rows if not r[1][k]]
             dolu.sort(key=lambda r: ek.sort_key(k, r[1][k]), reverse=ters)
             rows = dolu + bos
+
         self.model.veri_ata(rows)
+
+        # Aynı kayıt hâlâ görünüyorsa seçimini geri yükle; sıralama değiştiyse yeni yerine odaklan.
+        sm = self.tablo.selectionModel()
+        blocker = QtCore.QSignalBlocker(sm)
+        for iid in secili_ids:
+            rr = self.model.satir_bul(iid)
+            if rr >= 0:
+                sm.select(self.model.index(rr, 0),
+                          QtCore.QItemSelectionModel.SelectionFlag.Select |
+                          QtCore.QItemSelectionModel.SelectionFlag.Rows)
+        hedef = odak_iid if odak_iid in secili_ids else (secili_ids[0] if secili_ids else None)
+        hedef_satir = self.model.satir_bul(hedef) if hedef is not None else -1
+        if hedef_satir >= 0:
+            ix = self.model.index(hedef_satir, 0)
+            self.tablo.setCurrentIndex(ix)
+            self.tablo.scrollTo(ix, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
+        else:
+            self.tablo.verticalScrollBar().setValue(kaydirma)
+        del blocker
+
         self.secim_sayisi_guncelle()
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
@@ -1827,20 +1861,21 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.detay_guncelle()
         self.grafikler.guncelle(tum)
         try:
-            ek.fen_senkronla()  # yeni TKGM sonuçları Fen Klasörü'ne işlenir
+            ek.fen_senkronla()
         except Exception:
             pass
         if self.nb.currentIndex() == 2:
             self.fen.sekme_acildi()
 
     def yenile_koru(self, iid=None):
-        kay = self.tablo.verticalScrollBar().value()
         self.load()
-        self.tablo.verticalScrollBar().setValue(kay)
         if iid:
             r = self.model.satir_bul(iid)
             if r >= 0:
+                ix = self.model.index(r, 0)
                 self.tablo.selectRow(r)
+                self.tablo.setCurrentIndex(ix)
+                self.tablo.scrollTo(ix, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def secim_sayisi_guncelle(self):
         """Ana kayıt tablosundaki çoklu seçimi daima görünür bir sayaçla bildir."""
@@ -2033,10 +2068,54 @@ class AnaPencere(QtWidgets.QMainWindow):
             return None
         return x[0]
 
+    def ebys_ustyazi_ac(self):
+        """Seçili satırdaki kayıttan, durumuna bakmadan EBYS aktarım kodu üretir."""
+        iid = self.sec()
+        if iid is None:
+            return
+        satirlar = ek.q(f"SELECT {','.join(ek.KEYS)} FROM kayit WHERE id=?", (iid,))
+        if not satirlar:
+            self.bilgi("EBYS Üstyazı", "Seçilen kayıt bulunamadı. Listeyi yenileyip tekrar deneyin.")
+            return
+        kayit = dict(zip(ek.KEYS, [v or "" for v in satirlar[0]]))
+        try:
+            parseller = ek.parselleri_coz(kayit.get("ada_parsel", ""))
+            pencere = eu.UstyaziDialog(self, kayit, iid, parseller)
+        except ValueError as ex:
+            self.bilgi("EBYS Üstyazı", str(ex))
+            return
+        pencere.exec()
+
     def _basildi(self, index):
         self.edit_kapat()
         if index.isValid():
             self.son = (self.model.rows[index.row()][0], ek.TV_COLS[index.column()])
+
+    def durum_hizli_secim(self, index):
+        """Onay Durumu hücresine tek tıklamayla renkli durum seçimi aç."""
+        if not index.isValid() or ek.TV_COLS[index.column()] != "onay":
+            return
+        iid = self.model.rows[index.row()][0]
+        menu = QtWidgets.QMenu(self)
+        for durum, renk in ek.DURUM_RENK.items():
+            eylem = menu.addAction(durum)
+            eylem.setData(durum)
+            eylem.setIcon(self._durum_ikonu(renk))
+        secilen = menu.exec(self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft()))
+        if secilen is not None:
+            self.kaydet(iid, "onay", secilen.data())
+
+    @staticmethod
+    def _durum_ikonu(renk):
+        pix = QtGui.QPixmap(12, 12)
+        pix.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pix)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setBrush(QtGui.QColor(renk))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#777777"), 1))
+        painter.drawEllipse(1, 1, 10, 10)
+        painter.end()
+        return QtGui.QIcon(pix)
 
     def sag(self, poz):
         index = self.tablo.indexAt(poz)
@@ -2053,6 +2132,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid, k = self.model.rows[index.row()][0], ek.TV_COLS[index.column()]
         self.son = (iid, k)
         self.tablo.selectRow(index.row())
+        if k == "onay":
+            return  # Durum tek tıklamayla açılan menüden değiştirilir.
         if k in ("karar_no", "karar_ok"):
             self.ac("karar")
         elif k in ("makbuz_no", "makbuz_ok"):
@@ -2095,34 +2176,61 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid = int(iid)
         v = (ek.para_bicim(v) if k == "alinan_ucret" else
              (ek.tarih_bicim(v) if k in ek.DATES else (ek.islem_kanon(v) if k == "islem" else v.strip())))
-        if (ek.q(f"SELECT {k} FROM kayit WHERE id=?", (iid,))[0][0] or "") == v:  # değişmediyse dokunma
-            return
-        self.undo_onceki("Hücre düzenleme: " + ek.LAB.get(k, k), [iid])
-        if k == "onay":
-            eski = ek.q("SELECT onay FROM kayit WHERE id=?", (iid,))[0][0] or ""
-            if eski != v:
-                ek.q("UPDATE kayit SET durum_tarihi=? WHERE id=?", (ek.bugun_str(), iid))
-        ek.q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, iid))
         r = self.model.satir_bul(iid)
-        if r >= 0:
-            d = self.model.rows[r][1]
-            d[k] = v
+        d = self.model.rows[r][1] if r >= 0 else None
+        tum = getattr(self, "_tum_onbellek", None)
+        onbellek_kaydi = next((x[1] for x in tum or [] if x[0] == iid), None)
+        if d is None:
+            d = onbellek_kaydi
+        eski = (d or {}).get(k, "")
+        if eski == v:
+            return
+
+        self.undo_onceki("Hücre düzenleme: " + ek.LAB.get(k, k), [iid])
+
+        # Tek UPDATE: durum tarihi ve alan aynı veritabanı işleminde kaydedilir.
+        if k == "onay":
+            ek.q(f"UPDATE kayit SET {k}=?, durum_tarihi=? WHERE id=?", (v, ek.bugun_str(), iid))
+        else:
+            ek.q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, iid))
+
+        # Ekran ve önbellek güncellenir; tüm veritabanı ve dosya indeksleri yeniden okunmaz.
+        hedefler = [x[1] for x in tum or [] if x[0] == iid]
+        if d is not None and all(d is not x for x in hedefler):
+            hedefler.append(d)
+        for kayit in hedefler:
+            kayit[k] = v
+            if k == "onay":
+                kayit["durum_tarihi"] = ek.bugun_str()
+                kayit["bekleme"] = ek.bekleme_gun(kayit, datetime.date.today())
             if k in ("karar_no", "makbuz_no"):
                 tur = k[:-3]
-                x = ek.q(f"SELECT {tur}_no,{tur}_dosya FROM kayit WHERE id=?", (iid,))[0]
-                d[tur + "_ok"] = ek.dosya_isaret(tur, {tur + "_no": x[0] or "", tur + "_dosya": x[1] or ""},
-                                                 ek.dosya_indeksi(ek.ayar(tur + "_klasor")))
-            self.model.dataChanged.emit(self.model.index(r, 0), self.model.index(r, len(ek.TV_COLS) - 1))
+                yol = kayit.get(tur + "_dosya", "")
+                kayit[tur + "_ok"] = ek.dosya_isaret(
+                    tur, {tur + "_no": v, tur + "_dosya": yol},
+                    ek.dosya_indeksi(ek.ayar(tur + "_klasor")))
+
         t = ek.LISTE_ALAN.get(k)
         if t and v:
             ek.q("INSERT OR IGNORE INTO liste VALUES (?,?)", (t, v))
             self.fil_yenile()
-        self.durum_guncelle()
-        if k == "onay":
-            self.yenile_koru(iid)
-        else:
-            self.kart_guncelle(self.tum_kayitlar())
+
+        # Sadece filtreyi/sıralamayı etkileyen değişikliklerde listeyi önbellekten yeniden süz.
+        siralama_degisti = bool(self.siralama and self.siralama[0] == k)
+        if k == "onay" or t or siralama_degisti:
+            self.load(hizli=True)
+        elif r >= 0:
+            self.model.dataChanged.emit(
+                self.model.index(r, 0), self.model.index(r, len(ek.TV_COLS) - 1))
+
+        # Kartlar ve ana sayfa her hücre düzenlemesinde değil, ilgili alan değişince güncellensin.
+        kart_etkileyen = {"onay", "encumen_tarihi", "makbuz_tarihi", "alinan_ucret", "parsel_onay"}
+        if tum is not None and k in kart_etkileyen:
+            self.kart_guncelle(tum)
+        if iid in self.sel_ids():
             self.detay_guncelle()
+        if k == "onay" and tum is not None:
+            self.grafikler.guncelle(tum)
 
     # ------------------------------------------------ 2. aşama pencereleri
     def liste_combo(self, tur):
