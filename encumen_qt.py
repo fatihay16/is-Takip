@@ -1282,6 +1282,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         hdr.sectionResized.connect(self._kolon_boyut)
         hdr.sectionClicked.connect(self.baslik_tikla)
         self.tablo.pressed.connect(self._basildi)
+        self.tablo.clicked.connect(self.durum_hizli_secim)
         self.tablo.doubleClicked.connect(self.cift)
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayisi_guncelle())
         self.tablo.selectionModel().selectionChanged.connect(lambda *_: self.detay_guncelle())
@@ -1771,6 +1772,8 @@ class AnaPencere(QtWidgets.QMainWindow):
                 return False
             if g == ek.GORUNUMLER[2] and not ek.arsiv_mi(d["onay"]):
                 return False
+            if g == ek.GORUNUMLER[3] and d["onay"] not in ("Tescilde Bekliyor", "Tescillendi", "Askıda Kaldı"):
+                return False
         if self.eksik.isChecked() and "✗" not in (d["karar_ok"], d["makbuz_ok"]):
             return False
         if self.gecik.isChecked() and not self.geciken(d):
@@ -2058,6 +2061,32 @@ class AnaPencere(QtWidgets.QMainWindow):
         if index.isValid():
             self.son = (self.model.rows[index.row()][0], ek.TV_COLS[index.column()])
 
+    def durum_hizli_secim(self, index):
+        """Onay Durumu hücresine tek tıklamayla renkli durum seçimi aç."""
+        if not index.isValid() or ek.TV_COLS[index.column()] != "onay":
+            return
+        iid = self.model.rows[index.row()][0]
+        menu = QtWidgets.QMenu(self)
+        for durum, renk in ek.DURUM_RENK.items():
+            eylem = menu.addAction(durum)
+            eylem.setData(durum)
+            eylem.setIcon(self._durum_ikonu(renk))
+        secilen = menu.exec(self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft()))
+        if secilen is not None:
+            self.kaydet(iid, "onay", secilen.data())
+
+    @staticmethod
+    def _durum_ikonu(renk):
+        pix = QtGui.QPixmap(12, 12)
+        pix.fill(QtCore.Qt.GlobalColor.transparent)
+        painter = QtGui.QPainter(pix)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setBrush(QtGui.QColor(renk))
+        painter.setPen(QtGui.QPen(QtGui.QColor("#777777"), 1))
+        painter.drawEllipse(1, 1, 10, 10)
+        painter.end()
+        return QtGui.QIcon(pix)
+
     def sag(self, poz):
         index = self.tablo.indexAt(poz)
         if not index.isValid():
@@ -2073,6 +2102,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid, k = self.model.rows[index.row()][0], ek.TV_COLS[index.column()]
         self.son = (iid, k)
         self.tablo.selectRow(index.row())
+        if k == "onay":
+            return  # Durum tek tıklamayla açılan menüden değiştirilir.
         if k in ("karar_no", "karar_ok"):
             self.ac("karar")
         elif k in ("makbuz_no", "makbuz_ok"):
