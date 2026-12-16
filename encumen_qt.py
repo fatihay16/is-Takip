@@ -1772,7 +1772,7 @@ class AnaPencere(QtWidgets.QMainWindow):
                 return False
             if g == ek.GORUNUMLER[2] and not ek.arsiv_mi(d["onay"]):
                 return False
-            if g == ek.GORUNUMLER[3] and d["onay"] not in ("Tescilde Bekliyor", "Tescillendi", "Askıda Kaldı"):
+            if g == ek.GORUNUMLER[3] and d["onay"] in ("Tescilde Bekliyor", "Tescillendi", "Askıda Kaldı", "İptal"):
                 return False
         if self.eksik.isChecked() and "✗" not in (d["karar_ok"], d["makbuz_ok"]):
             return False
