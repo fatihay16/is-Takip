@@ -253,6 +253,16 @@ class Form(QtWidgets.QDialog):
         if uy and not self.app.sor("Olası mükerrer kayıt", uy + "\n\nYine de kaydedilsin mi?"):
             return
         oi = ek.KEYS.index("onay")
+        mi = ek.KEYS.index("makbuz_dosya")
+        eski_makbuz = ""
+        eski_onay = ""
+        if self.rid:
+            onceki = ek.q("SELECT makbuz_dosya, onay FROM kayit WHERE id=?", (self.rid,))
+            if onceki:
+                eski_makbuz, eski_onay = onceki[0][0] or "", onceki[0][1] or ""
+        makbuz_yeni_secildi = bool(vals[mi]) and (not self.rid or vals[mi] != eski_makbuz)
+        if makbuz_yeni_secildi and ek.tr_lower((vals[oi] or "").strip()) in ("", "ödeme bekleniyor"):
+            vals[oi] = "Ödeme Alındı"
         try:
             # Kayıt alanları ve kullanılan listeler tek SQLite bağlantısı/transaction ile yazılır.
             # Böylece her alan için ayrı bağlantı açıp kapatma maliyeti oluşmaz.
@@ -699,6 +709,11 @@ class PasifListe(QtWidgets.QDialog):
         h.addWidget(self.ara, 1)
         self.sadece = QtWidgets.QCheckBox("Yalnız onay bekleyenler")
         self.sadece.setObjectName("v3PasifOnayFiltresi")
+        # Bekleyen pasif parsel varsa ilk açılışta yalnızca onları göster;
+        # hiç bekleyen yoksa tüm geçmiş pasif kayıtları göster.
+        bekleyen_var = any(p.get("durum") == "Pasif" and p.get("onay")
+                           for p in ek.parsel_kontrol_oku().values())
+        self.sadece.setChecked(bekleyen_var)
         self.sadece.toggled.connect(lambda _: self.yukle())
         h.addWidget(self.sadece)
         h.addWidget(_dugme("Seçili parseli onayla", self.onayla, "vurgu"))
