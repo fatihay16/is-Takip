@@ -28,7 +28,7 @@ TV_COLS = ["sira"] + SHOWN + ["karar_ok", "makbuz_ok", "bekleme", "parsel_durum"
 DURUM_RENK = {"Tescilde Bekliyor": "#d4f0d4", "Ödeme Bekleniyor": "#fff2b8", "Encümene Girdi": "#d3e5ff",
               "Encümene Yazıldı": "#ffdcb8", "Görüş Soruldu": "#e8d6f5",
               "Tescillendi": "#bfe9e4", "Askıda Kaldı": "#e5e7eb", "İptal": "#fecaca"}
-GORUNUMLER = ["Aktif işler", "Tümü (arşiv dahil)", "Sadece arşiv (Tescillendi/Askıda/İptal)"]
+GORUNUMLER = ["Aktif işler", "Tümü (arşiv dahil)", "Sadece arşiv (Tescillendi/Askıda/İptal)", "Tescil takibi (İptal hariç)"]
 BAZI_GORUNUM = {  # hazır kayıtlı filtreler
     "Ödeme bekleyenler": {"lf": {"onay": "Ödeme Bekleniyor"}},
     "Bu ay encümen": {"gorunum": GORUNUMLER[1], "alan": "Encümen Tarih", "preset": "Bu ay"},
