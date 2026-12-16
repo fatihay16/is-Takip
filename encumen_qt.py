@@ -1772,7 +1772,7 @@ class AnaPencere(QtWidgets.QMainWindow):
                 return False
             if g == ek.GORUNUMLER[2] and not ek.arsiv_mi(d["onay"]):
                 return False
-            if g == ek.GORUNUMLER[3] and d["onay"] in ("Tescilde Bekliyor", "Tescillendi", "Askıda Kaldı", "İptal"):
+            if g == ek.GORUNUMLER[3] and ek.tescil_takibi_disinda_mi(d["onay"]):
                 return False
         if self.eksik.isChecked() and "✗" not in (d["karar_ok"], d["makbuz_ok"]):
             return False
@@ -2146,34 +2146,57 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid = int(iid)
         v = (ek.para_bicim(v) if k == "alinan_ucret" else
              (ek.tarih_bicim(v) if k in ek.DATES else (ek.islem_kanon(v) if k == "islem" else v.strip())))
-        if (ek.q(f"SELECT {k} FROM kayit WHERE id=?", (iid,))[0][0] or "") == v:  # değişmediyse dokunma
-            return
-        self.undo_onceki("Hücre düzenleme: " + ek.LAB.get(k, k), [iid])
-        if k == "onay":
-            eski = ek.q("SELECT onay FROM kayit WHERE id=?", (iid,))[0][0] or ""
-            if eski != v:
-                ek.q("UPDATE kayit SET durum_tarihi=? WHERE id=?", (ek.bugun_str(), iid))
-        ek.q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, iid))
         r = self.model.satir_bul(iid)
-        if r >= 0:
-            d = self.model.rows[r][1]
-            d[k] = v
+        d = self.model.rows[r][1] if r >= 0 else None
+        tum = getattr(self, "_tum_onbellek", None)
+        onbellek_kaydi = next((x[1] for x in tum or [] if x[0] == iid), None)
+        if d is None:
+            d = onbellek_kaydi
+        eski = (d or {}).get(k, "")
+        if eski == v:
+            return
+
+        self.undo_onceki("Hücre düzenleme: " + ek.LAB.get(k, k), [iid])
+
+        # Tek UPDATE: durum tarihi ve alan aynı veritabanı işleminde kaydedilir.
+        if k == "onay":
+            ek.q(f"UPDATE kayit SET {k}=?, durum_tarihi=? WHERE id=?", (v, ek.bugun_str(), iid))
+        else:
+            ek.q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, iid))
+
+        # Ekran ve önbellek güncellenir; tüm veritabanı ve dosya indeksleri yeniden okunmaz.
+        hedefler = [x[1] for x in tum or [] if x[0] == iid]
+        if d is not None and all(d is not x for x in hedefler):
+            hedefler.append(d)
+        for kayit in hedefler:
+            kayit[k] = v
+            if k == "onay":
+                kayit["durum_tarihi"] = ek.bugun_str()
+                kayit["bekleme"] = ek.bekleme_gun(kayit, datetime.date.today())
             if k in ("karar_no", "makbuz_no"):
                 tur = k[:-3]
-                x = ek.q(f"SELECT {tur}_no,{tur}_dosya FROM kayit WHERE id=?", (iid,))[0]
-                d[tur + "_ok"] = ek.dosya_isaret(tur, {tur + "_no": x[0] or "", tur + "_dosya": x[1] or ""},
-                                                 ek.dosya_indeksi(ek.ayar(tur + "_klasor")))
-            self.model.dataChanged.emit(self.model.index(r, 0), self.model.index(r, len(ek.TV_COLS) - 1))
+                yol = kayit.get(tur + "_dosya", "")
+                kayit[tur + "_ok"] = ek.dosya_isaret(
+                    tur, {tur + "_no": v, tur + "_dosya": yol},
+                    ek.dosya_indeksi(ek.ayar(tur + "_klasor")))
+
         t = ek.LISTE_ALAN.get(k)
         if t and v:
             ek.q("INSERT OR IGNORE INTO liste VALUES (?,?)", (t, v))
             self.fil_yenile()
+
+        if k == "onay" or t:
+            self.load(hizli=True)  # filtrede görünürlük değişebilir; önbellekten hızlıca süz
+        elif r >= 0:
+            self.model.dataChanged.emit(
+                self.model.index(r, 0), self.model.index(r, len(ek.TV_COLS) - 1))
+
         self.durum_guncelle()
-        if k == "onay":
-            self.yenile_koru(iid)
-        else:
-            self.kart_guncelle(self.tum_kayitlar())
-            self.detay_guncelle()
+        if tum is not None:
+            self.kart_guncelle(tum)
+        self.detay_guncelle()
+        if k == "onay" and tum is not None:
+            self.grafikler.guncelle(tum)
 
     # ------------------------------------------------ 2. aşama pencereleri
     def liste_combo(self, tur):
