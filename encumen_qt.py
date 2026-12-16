@@ -2097,10 +2097,12 @@ class AnaPencere(QtWidgets.QMainWindow):
             return
         iid = self.model.rows[index.row()][0]
         menu = QtWidgets.QMenu(self)
-        for durum, renk in ek.DURUM_RENK.items():
+        # Sabit renk sözlüğü yerine kullanıcının Seçim Listeleri > Onay Durumu
+        # listesini ve kayıtlı özel sırasını kullan.
+        for durum in ek.liste("onay"):
             eylem = menu.addAction(durum)
             eylem.setData(durum)
-            eylem.setIcon(self._durum_ikonu(renk))
+            eylem.setIcon(self._durum_ikonu(ek.DURUM_UI.get(durum, "#808080")))
         secilen = menu.exec(self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft()))
         if secilen is not None:
             self.kaydet(iid, "onay", secilen.data())
