@@ -2460,7 +2460,10 @@ class AnaPencere(QtWidgets.QMainWindow):
         ek.dosya_cache_temizle()
         self.ok_yenile(i, tur)
         if tur == "makbuz":
-            self.load(hizli=True)
+            # Makbuz seçimi veritabanını günceller. hizli=True eski _tum_onbellek
+            # listesini kullandığı için yeni dosya yolu ve otomatik ödeme durumu
+            # ekranda görünmüyordu; burada veriyi DB'den yeniden okuyarak yenile.
+            self.load()
         return p
 
     def ac(self, tur):
