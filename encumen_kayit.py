@@ -193,6 +193,12 @@ def arsiv_mi(onay):
     return tr_lower((onay or "").strip()).startswith(("tescillendi", "askıda", "iptal"))
 
 
+def tescil_takibi_disinda_mi(onay):
+    """Tescilde bekliyor, tescillendi, askıda veya iptal durumlarını dışarıda bırakır."""
+    durum = tr_lower((onay or "").strip())
+    return durum.startswith(("tescilde bekliyor", "tescillendi", "askıda", "iptal"))
+
+
 def tarih_oku(v):
     try:
         g, a, y = [int(x) for x in re.split(r"[./-]", (v or "").strip())[:3]]
