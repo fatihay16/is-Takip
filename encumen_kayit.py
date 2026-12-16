@@ -2595,8 +2595,14 @@ class App:
             q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, int(iid)))
         s.edit_kapat()
         if s.tv.exists(iid):
-            s.tv.set(iid, k, v)
-            if k == "onay":
+            # Dosya yolu alanları tabloda görünmez (SHOWN dışında); Treeview'e
+            # görünmeyen sütun yazmaya çalışmak sonraki anlık UI güncellemelerini keser.
+            if k in SHOWN:
+                s.tv.set(iid, k, v)
+            if otomatik_odeme:
+                s.tv.set(iid, "onay", "Ödeme Alındı")
+                s.tv.item(iid, tags=s.etiket("Ödeme Alındı"))
+            elif k == "onay":
                 s.tv.item(iid, tags=s.etiket(v))
             if k in ("karar_no", "makbuz_no"):
                 tur = k[:-3]
