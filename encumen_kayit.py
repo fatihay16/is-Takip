@@ -3370,9 +3370,23 @@ class App:
         if not p:
             return None
         s.undo_onceki("Dosya yolu seçimi", [i])
-        q(f"UPDATE kayit SET {tur}_dosya=? WHERE id=?", (p, i))
+        if tur == "makbuz":
+            # Makbuz yolu doğrudan ana ekrandan tanımlandığında da ödeme durumunu güncelle.
+            mevcut = q("SELECT onay FROM kayit WHERE id=?", (i,))
+            durum = tr_lower(temiz(mevcut[0][0] if mevcut else ""))
+            if durum in ("", "ödeme bekleniyor"):
+                q("UPDATE kayit SET makbuz_dosya=?, onay=?, durum_tarihi=? WHERE id=?",
+                  (p, "Ödeme Alındı", bugun_str(), i))
+            else:
+                q("UPDATE kayit SET makbuz_dosya=? WHERE id=?", (p, i))
+        else:
+            q(f"UPDATE kayit SET {tur}_dosya=? WHERE id=?", (p, i))
         dosya_cache_temizle()
-        s.ok_yenile(i, tur)
+        if tur == "makbuz":
+            # Durum, kartlar, grafikler ve satır renkleri birlikte yenilensin.
+            s.yenile_koru(i)
+        else:
+            s.ok_yenile(i, tur)
         return p
 
     def ac(s, tur):
