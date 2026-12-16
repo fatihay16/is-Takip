@@ -1801,8 +1801,16 @@ class AnaPencere(QtWidgets.QMainWindow):
         return sonuc
 
     def load(self, hizli=False):
-        """hizli=True: yalnızca filtre/arama/sıralama değişti, veri değişmedi. Veritabanı yeniden okunmaz,
-        Fen senkronu, grafikler, kartlar ve Ana Sayfa yeniden hesaplanmaz (önbellekteki kayıtlar kullanılır)."""
+        """Veriyi yeniler; model sıfırlansa da seçili kayıt kimliklerini korur."""
+        # Model reseti seçimi düşürür. Önce seçili kayıtların kimliklerini ve odaktaki satırı sakla.
+        secili_ids = self.sel_ids() if hasattr(self, "model") else []
+        odak_iid = None
+        if hasattr(self, "tablo") and self.tablo.currentIndex().isValid():
+            rr = self.tablo.currentIndex().row()
+            if 0 <= rr < len(self.model.rows):
+                odak_iid = self.model.rows[rr][0]
+        kaydirma = self.tablo.verticalScrollBar().value() if hasattr(self, "tablo") else 0
+
         self.edit_kapat()
         onbellek = getattr(self, "_tum_onbellek", None)
         hizli = bool(hizli and onbellek is not None)
@@ -1821,7 +1829,28 @@ class AnaPencere(QtWidgets.QMainWindow):
             bos = [r for r in rows if not r[1][k]]
             dolu.sort(key=lambda r: ek.sort_key(k, r[1][k]), reverse=ters)
             rows = dolu + bos
+
         self.model.veri_ata(rows)
+
+        # Aynı kayıt hâlâ görünüyorsa seçimini geri yükle; sıralama değiştiyse yeni yerine odaklan.
+        sm = self.tablo.selectionModel()
+        blocker = QtCore.QSignalBlocker(sm)
+        for iid in secili_ids:
+            rr = self.model.satir_bul(iid)
+            if rr >= 0:
+                sm.select(self.model.index(rr, 0),
+                          QtCore.QItemSelectionModel.SelectionFlag.Select |
+                          QtCore.QItemSelectionModel.SelectionFlag.Rows)
+        hedef = odak_iid if odak_iid in secili_ids else (secili_ids[0] if secili_ids else None)
+        hedef_satir = self.model.satir_bul(hedef) if hedef is not None else -1
+        if hedef_satir >= 0:
+            ix = self.model.index(hedef_satir, 0)
+            self.tablo.setCurrentIndex(ix)
+            self.tablo.scrollTo(ix, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
+        else:
+            self.tablo.verticalScrollBar().setValue(kaydirma)
+        del blocker
+
         self.secim_sayisi_guncelle()
         self.model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(ek.TV_COLS) - 1)
         self.durum_guncelle()
@@ -1832,20 +1861,21 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.detay_guncelle()
         self.grafikler.guncelle(tum)
         try:
-            ek.fen_senkronla()  # yeni TKGM sonuçları Fen Klasörü'ne işlenir
+            ek.fen_senkronla()
         except Exception:
             pass
         if self.nb.currentIndex() == 2:
             self.fen.sekme_acildi()
 
     def yenile_koru(self, iid=None):
-        kay = self.tablo.verticalScrollBar().value()
         self.load()
-        self.tablo.verticalScrollBar().setValue(kay)
         if iid:
             r = self.model.satir_bul(iid)
             if r >= 0:
+                ix = self.model.index(r, 0)
                 self.tablo.selectRow(r)
+                self.tablo.setCurrentIndex(ix)
+                self.tablo.scrollTo(ix, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
 
     def secim_sayisi_guncelle(self):
         """Ana kayıt tablosundaki çoklu seçimi daima görünür bir sayaçla bildir."""
@@ -2185,16 +2215,20 @@ class AnaPencere(QtWidgets.QMainWindow):
             ek.q("INSERT OR IGNORE INTO liste VALUES (?,?)", (t, v))
             self.fil_yenile()
 
-        if k == "onay" or t:
-            self.load(hizli=True)  # filtrede görünürlük değişebilir; önbellekten hızlıca süz
+        # Sadece filtreyi/sıralamayı etkileyen değişikliklerde listeyi önbellekten yeniden süz.
+        siralama_degisti = bool(self.siralama and self.siralama[0] == k)
+        if k == "onay" or t or siralama_degisti:
+            self.load(hizli=True)
         elif r >= 0:
             self.model.dataChanged.emit(
                 self.model.index(r, 0), self.model.index(r, len(ek.TV_COLS) - 1))
 
-        self.durum_guncelle()
-        if tum is not None:
+        # Kartlar ve ana sayfa her hücre düzenlemesinde değil, ilgili alan değişince güncellensin.
+        kart_etkileyen = {"onay", "encumen_tarihi", "makbuz_tarihi", "alinan_ucret", "parsel_onay"}
+        if tum is not None and k in kart_etkileyen:
             self.kart_guncelle(tum)
-        self.detay_guncelle()
+        if iid in self.sel_ids():
+            self.detay_guncelle()
         if k == "onay" and tum is not None:
             self.grafikler.guncelle(tum)
 
