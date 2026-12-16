@@ -2392,16 +2392,19 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.load()
 
     def parsel_onay_kaldir(self, ids):
+        """Seçilen onay bekleyen pasif parselleri onaylar ve bağlı işi Tescillendi yapar."""
         n = 0
         for i in ids:
             if (self.pk.get(i) or {}).get("onay"):
                 ek.q("UPDATE parsel_kontrol SET onay_bekliyor=0 WHERE work_id=?", (i,))
+                ek.q("UPDATE kayit SET onay='Tescillendi', durum_tarihi=? WHERE id=?",
+                     (ek.bugun_str(), i))
                 n += 1
         self.load()
         return n
 
     def parsel_onayla(self):
-        """Pasif parsel uyarısını kaldırır (işin durumuna dokunmaz)."""
+        """Pasif parseli onaylar; bağlı işin durumunu Tescillendi yapar."""
         ids = self.sel_ids()
         if not ids:
             self.bilgi("Uyarı", "Önce satır(lar)ı seçin.")
@@ -2444,9 +2447,20 @@ class AnaPencere(QtWidgets.QMainWindow):
         if not p:
             return None
         self.undo_onceki("Dosya yolu seçimi", [i])
-        ek.q(f"UPDATE kayit SET {tur}_dosya=? WHERE id=?", (p, i))
+        if tur == "makbuz":
+            mevcut = ek.q("SELECT onay FROM kayit WHERE id=?", (i,))
+            durum = ek.tr_lower((mevcut[0][0] if mevcut else "") or "").strip()
+            if durum in ("", "ödeme bekleniyor"):
+                ek.q("UPDATE kayit SET makbuz_dosya=?, onay='Ödeme Alındı', durum_tarihi=? WHERE id=?",
+                     (p, ek.bugun_str(), i))
+            else:
+                ek.q("UPDATE kayit SET makbuz_dosya=? WHERE id=?", (p, i))
+        else:
+            ek.q(f"UPDATE kayit SET {tur}_dosya=? WHERE id=?", (p, i))
         ek.dosya_cache_temizle()
         self.ok_yenile(i, tur)
+        if tur == "makbuz":
+            self.load(hizli=True)
         return p
 
     def ac(self, tur):
