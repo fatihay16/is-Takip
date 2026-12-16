@@ -254,14 +254,10 @@ class Form(QtWidgets.QDialog):
             return
         oi = ek.KEYS.index("onay")
         mi = ek.KEYS.index("makbuz_dosya")
-        eski_makbuz = ""
-        eski_onay = ""
-        if self.rid:
-            onceki = ek.q("SELECT makbuz_dosya, onay FROM kayit WHERE id=?", (self.rid,))
-            if onceki:
-                eski_makbuz, eski_onay = onceki[0][0] or "", onceki[0][1] or ""
-        makbuz_yeni_secildi = bool(vals[mi]) and (not self.rid or vals[mi] != eski_makbuz)
-        if makbuz_yeni_secildi and ek.tr_lower((vals[oi] or "").strip()) in ("", "ödeme bekleniyor"):
+        # Kaydedilecek kayıtta makbuz yolu varsa ve durum boş/Ödeme Bekleniyor ise
+        # yolun bu oturumda yeni seçilip seçilmediğine bakmadan ödeme alındı yap.
+        if (str(vals[mi] or "").strip()
+                and ek.tr_lower((vals[oi] or "").strip()) in ("", "ödeme bekleniyor")):
             vals[oi] = "Ödeme Alındı"
         try:
             # Kayıt alanları ve kullanılan listeler tek SQLite bağlantısı/transaction ile yazılır.
