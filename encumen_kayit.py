@@ -2576,11 +2576,23 @@ class App:
             s.edit_kapat()
             return
         s.undo_onceki("Hücre düzenleme: " + LAB.get(k, k), [int(iid)])
+        otomatik_odeme = False
         if k == "onay":
             eski = q("SELECT onay FROM kayit WHERE id=?", (int(iid),))[0][0] or ""
             if eski != v:
                 q("UPDATE kayit SET durum_tarihi=? WHERE id=?", (bugun_str(), int(iid)))
-        q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, int(iid)))
+        if k == "makbuz_dosya" and v:
+            # Ana tablodaki dosya yolu hücresine elle yol girildiğinde de ödeme alındı say.
+            mevcut = q("SELECT onay FROM kayit WHERE id=?", (int(iid),))
+            durum = tr_lower(temiz(mevcut[0][0] if mevcut else ""))
+            if durum in ("", "ödeme bekleniyor"):
+                q("UPDATE kayit SET makbuz_dosya=?, onay=?, durum_tarihi=? WHERE id=?",
+                  (v, "Ödeme Alındı", bugun_str(), int(iid)))
+                otomatik_odeme = True
+            else:
+                q("UPDATE kayit SET makbuz_dosya=? WHERE id=?", (v, int(iid)))
+        else:
+            q(f"UPDATE kayit SET {k}=? WHERE id=?", (v, int(iid)))
         s.edit_kapat()
         if s.tv.exists(iid):
             s.tv.set(iid, k, v)
@@ -2597,7 +2609,7 @@ class App:
             s.fil_yenile()
         s.durum_guncelle()
         s.grafik_guncelle()
-        if k == "onay":
+        if k == "onay" or otomatik_odeme:
             s.yenile_koru(int(iid))
         else:
             s.kart_guncelle(s.tum_kayitlar())
