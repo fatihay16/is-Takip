@@ -36,7 +36,13 @@ BAZI_GORUNUM = {  # hazır kayıtlı filtreler
     "Dosyası eksik olanlar": {"eksik": True},
 }
 
-HDR = {"mahalle": [
+HDR = {"mahalle": "mahalle", "ada/parsel": "ada_parsel", "işlem": "islem", "encümen tarih": "encumen_tarihi",
+       "karar no": "karar_no", "tarih": "karar_tarihi", "alınan ücret": "alinan_ucret", "açıklamalar": "aciklama",
+       "müellif": "muellif", "onay durumu": "onay", "ödeme makbuz tarih": "makbuz_tarihi", "sayı": "makbuz_no",
+       "karar dosyası (dosya yolu)": "karar_dosya", "makbuz dosyası (dosya yolu)": "makbuz_dosya"}
+LT = {"mahalle": "Mahalle", "muellif": "Müellif", "islem": "İşlem", "onay": "Onay Durumu"}
+SEED = {
+    "mahalle": (
                "ADA AKARCA AKÇAPINAR ALACAAT ALİSEYDİ ALPAĞUT ARALIK"
                "ATARİYE ATATÜRK AYAZ AĞAÇLI AŞAĞIBALİ BAHARİYE BEHRAM"
                "BOSTANDERE BOĞAZKÖY BÜK CAMANDAR DALLICA DEMİRDERE DEMİRELİ"
@@ -55,7 +61,8 @@ HDR = {"mahalle": [
                "YENİKIZILELMA YEŞİLOVA YONCAAĞAÇ YUKARIBALİ YUMURCAKLI ZÜFERBEY ÇAKALLAR"
                "ÇALTILIBÜK ÇAMLICA ÇARDAKBELEN ÇAVUŞ ÇELTİKÇİ ÇIRPAN ÇİVİLİÇAM"
                "ÇÖMLEKÇİ ÇÖRDÜK ÖMERALTI ÜÇBEYLİ ŞAPÇI ŞEHRİMAN ŞEREFİYE"
-               "ŞEVKETİYE ŞEYHMÜFTÜ".split(),
+               "ŞEVKETİYE ŞEYHMÜFTÜ"
+    ).split(),
     "muellif": ["Hüsamettin", "Serkan Abi", "Serhat", "Adnan Abi", "Doruk Harita", "Proses Harita", "Ufuk Ay",
                 "Ramazan AKILLI", "Sebahattin GÖKÇE", "Hazine", "1611/785 Lihkab", "1607/733 Lihkab",
                 "1611/572 Lihkab", "1611/1018 Lihkab", "1607/555 Lihkab"],
@@ -63,8 +70,6 @@ HDR = {"mahalle": [
               "ifraz(mahkeme)", "tevhit-yola terk-ifraz"],
     "onay": ["Görüş Soruldu", "Ödeme Bekleniyor", "Encümene Girdi", "Encümene Yazıldı", "Tescilde Bekliyor"],
 }
-
-
 def tr_lower(s):
     return (s or "").replace("İ", "i").replace("I", "ı").lower()
 
