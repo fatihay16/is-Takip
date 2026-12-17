@@ -82,6 +82,18 @@ def ikon(anahtar, renk="#64748B", boyut=18):
         p.drawLine(P(12*s,2*s), P(12*s,5*s))
         for x in (6*s, 10*s, 13*s):
             p.drawPoint(P(x,10*s))
+    elif anahtar == "gear":
+        import math
+        p.drawEllipse(R(3.5*s,3.5*s,11*s,11*s)); p.drawEllipse(R(7*s,7*s,4*s,4*s))
+        for i in range(8):
+            a=math.radians(i*45); p.drawLine(P(9*s+math.cos(a)*5.5*s,9*s+math.sin(a)*5.5*s),P(9*s+math.cos(a)*7.8*s,9*s+math.sin(a)*7.8*s))
+    elif anahtar == "monitor":
+        p.drawRoundedRect(R(2*s,3*s,14*s,9*s),1.5*s,1.5*s); p.drawLine(P(9*s,12*s),P(9*s,15*s)); p.drawLine(P(6*s,15*s),P(12*s,15*s))
+    elif anahtar == "file-text":
+        path=QtGui.QPainterPath(); path.moveTo(4*s,2.5*s); path.lineTo(11*s,2.5*s); path.lineTo(14*s,5.5*s); path.lineTo(14*s,15.5*s); path.lineTo(4*s,15.5*s); path.closeSubpath(); p.drawPath(path)
+        p.drawPolyline(QtGui.QPolygonF([P(11*s,2.5*s),P(11*s,5.5*s),P(14*s,5.5*s)])); p.drawLine(P(6.5*s,9*s),P(11.5*s,9*s)); p.drawLine(P(6.5*s,12*s),P(11.5*s,12*s))
+    elif anahtar == "close":
+        p.drawLine(P(4.5*s,4.5*s),P(13.5*s,13.5*s)); p.drawLine(P(13.5*s,4.5*s),P(4.5*s,13.5*s))
     p.end()
     ico=QtGui.QIcon(pm)
     _CACHE[imza]=ico
