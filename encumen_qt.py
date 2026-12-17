@@ -2273,7 +2273,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.son = (self.model.rows[index.row()][0], ek.TV_COLS[index.column()])
 
     def durum_hizli_secim(self, index):
-        """Liste hücrelerine tek tıklamayla seçim açar; mahalle ve müellifte aramalı menü kullanır."""
+        """Liste hücrelerine tek tıklamayla seçim açar; mahalle ve müellifte klavyeli arama sunar."""
         if not index.isValid():
             return
         alan = ek.TV_COLS[index.column()]
@@ -2283,35 +2283,45 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid = self.model.rows[index.row()][0]
         konum = self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft())
 
-        # Kalabalık listelerde arama kutusu: her açılışta güncel DB listesini alır.
+        # Mahalle ve müellif için büyük yazılı, klavye ile kullanılabilen arama menüsü.
         if alan in ("mahalle", "muellif"):
             menu = QtWidgets.QMenu(self)
-            menu.setMinimumWidth(340)
+            menu.setMinimumWidth(390)
             govde = QtWidgets.QWidget(menu)
             duzen = QtWidgets.QVBoxLayout(govde)
-            duzen.setContentsMargins(8, 8, 8, 8)
-            duzen.setSpacing(7)
+            duzen.setContentsMargins(10, 10, 10, 10)
+            duzen.setSpacing(8)
 
             arama = QtWidgets.QLineEdit(govde)
             arama.setClearButtonEnabled(True)
             arama.setPlaceholderText(
-                "Mahalle aramak için buraya yazın..." if alan == "mahalle"
-                else "Müellif aramak için buraya yazın..."
+                "Mahalle ara..." if alan == "mahalle" else "Müellif adı veya soyadı yaz..."
             )
-            arama.setMinimumHeight(34)
+            arama.setMinimumHeight(40)
+            yazi = QtGui.QFont(arama.font())
+            yazi.setPointSize(11)
+            arama.setFont(yazi)
+
             liste = QtWidgets.QListWidget(govde)
-            liste.setMinimumWidth(320)
-            liste.setMaximumHeight(300)
+            liste.setMinimumWidth(360)
+            liste.setMinimumHeight(230)
+            liste.setMaximumHeight(360)
             liste.setUniformItemSizes(True)
+            liste.setSpacing(2)
+            liste.setFont(yazi)
+            liste.setStyleSheet(
+                "QListWidget::item { min-height: 30px; padding: 5px 8px; }"
+                "QListWidget::item:selected { background: palette(highlight); color: palette(highlighted-text); }"
+            )
             liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             bilgi = QtWidgets.QLabel(govde)
+            bilgi.setFont(yazi)
             bilgi.setStyleSheet("color: palette(mid); padding-left: 3px;")
             duzen.addWidget(arama)
             duzen.addWidget(liste)
             duzen.addWidget(bilgi)
 
             secim = {"deger": None}
-            # Liste yöneticisindeki güncel değerler korunur; bu ekranda alfabetik gösterilir.
             degerler = sorted(
                 dict.fromkeys(str(x).strip() for x in ek.liste(tur) if str(x).strip()),
                 key=lambda x: ek.tr_lower(x)
@@ -2320,6 +2330,10 @@ class AnaPencere(QtWidgets.QMainWindow):
             def sonuclari_goster(metin=""):
                 aranan = ek.tr_lower(metin.strip())
                 liste.clear()
+                # Müellif listesi boşken yüzlerce isim göstermesin; en az iki karakterle ara.
+                if alan == "muellif" and len(aranan) < 2:
+                    bilgi.setText("Müellif bulmak için en az 2 harf yazın.")
+                    return
                 bulunan = [x for x in degerler if aranan in ek.tr_lower(x)]
                 for deger in bulunan:
                     liste.addItem(deger)
@@ -2328,23 +2342,50 @@ class AnaPencere(QtWidgets.QMainWindow):
                     liste.setCurrentRow(0)
 
             def secimi_yap(item=None):
-                if item is None and liste.count():
-                    item = liste.item(0)
+                if item is None:
+                    item = liste.currentItem()
                 if item is not None:
                     secim["deger"] = item.text()
                     menu.close()
 
-            def klavye_asagi():
-                if liste.count():
-                    liste.setFocus()
-                    liste.setCurrentRow(0)
+            class AramaKlavye(QtCore.QObject):
+                def eventFilter(self, watched, event):
+                    if event.type() != QtCore.QEvent.Type.KeyPress:
+                        return False
+                    tus = event.key()
+                    if watched is arama:
+                        if tus in (Qt.Key.Key_Down, Qt.Key.Key_Up):
+                            adet = liste.count()
+                            if adet:
+                                satir = liste.currentRow()
+                                if satir < 0:
+                                    satir = 0
+                                else:
+                                    satir = max(0, min(adet - 1, satir + (1 if tus == Qt.Key.Key_Down else -1)))
+                                liste.setCurrentRow(satir)
+                                liste.scrollToItem(liste.currentItem())
+                            return True
+                        if tus in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                            secimi_yap()
+                            return True
+                        if tus == Qt.Key.Key_Escape:
+                            menu.close()
+                            return True
+                    elif watched is liste:
+                        if tus in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                            secimi_yap()
+                            return True
+                        if tus == Qt.Key.Key_Escape:
+                            menu.close()
+                            return True
+                    return False
 
+            klavye = AramaKlavye(menu)
+            arama.installEventFilter(klavye)
+            liste.installEventFilter(klavye)
             arama.textChanged.connect(sonuclari_goster)
-            arama.returnPressed.connect(lambda: secimi_yap())
-            arama.installEventFilter(self)
             liste.itemClicked.connect(secimi_yap)
             liste.itemActivated.connect(secimi_yap)
-            arama.setFocus()
             sonuclari_goster()
             widget_eylem = QtWidgets.QWidgetAction(menu)
             widget_eylem.setDefaultWidget(govde)
