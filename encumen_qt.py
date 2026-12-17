@@ -2322,22 +2322,24 @@ class AnaPencere(QtWidgets.QMainWindow):
             duzen.addWidget(bilgi)
 
             secim = {"deger": None}
+            # ek.tr_sira Türk alfabesini (C-Ç-D, G-Ğ, I-İ, S-Ş, O-Ö, U-Ü) doğru sıralar.
             degerler = sorted(
                 dict.fromkeys(str(x).strip() for x in ek.liste(tur) if str(x).strip()),
-                key=lambda x: ek.tr_lower(x)
+                key=ek.tr_sira
             )
 
             def sonuclari_goster(metin=""):
                 aranan = ek.tr_lower(metin.strip())
                 liste.clear()
-                # Müellif listesi boşken yüzlerce isim göstermesin; en az iki karakterle ara.
-                if alan == "muellif" and len(aranan) < 2:
-                    bilgi.setText("Müellif bulmak için en az 2 harf yazın.")
-                    return
                 bulunan = [x for x in degerler if aranan in ek.tr_lower(x)]
                 for deger in bulunan:
                     liste.addItem(deger)
-                bilgi.setText(f"{len(bulunan)} sonuç" if bulunan else "Eşleşen kayıt bulunamadı")
+                bilgi.setText(
+                    f"{len(bulunan)} mahalle" if alan == "mahalle" and not aranan
+                    else f"{len(bulunan)} müellif" if alan == "muellif" and not aranan
+                    else f"{len(bulunan)} sonuç" if bulunan
+                    else "Eşleşen kayıt bulunamadı"
+                )
                 if bulunan:
                     liste.setCurrentRow(0)
 
