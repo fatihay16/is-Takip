@@ -601,7 +601,7 @@ class GrafiklerSekmesi(QtWidgets.QWidget):
             if durum == "Tescilde Bekliyor" and d.get("mahalle"):
                 mahalle_bekleyen[d["mahalle"]] = mahalle_bekleyen.get(d["mahalle"], 0) + 1
             m = d["muellif"] or "(Belirtilmemiş)"
-            u = ek.para(d["alinan_ucret"])
+            u = ek.para(d["alinan_ucret"]) if ek.harc_tahsil_edildi_mi(d.get("onay")) else 0
             toplam_ucret += u
             harc[m] = harc.get(m, 0) + u
             mue[m] = mue.get(m, 0) + 1
