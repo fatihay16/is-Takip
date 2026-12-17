@@ -36,18 +36,26 @@ BAZI_GORUNUM = {  # hazır kayıtlı filtreler
     "Dosyası eksik olanlar": {"eksik": True},
 }
 
-HDR = {"mahalle": "mahalle", "ada/parsel": "ada_parsel", "işlem": "islem", "encümen tarih": "encumen_tarihi",
-       "karar no": "karar_no", "tarih": "karar_tarihi", "alınan ücret": "alinan_ucret", "açıklamalar": "aciklama",
-       "müellif": "muellif", "onay durumu": "onay", "ödeme makbuz tarih": "makbuz_tarihi", "sayı": "makbuz_no",
-       "karar dosyası (dosya yolu)": "karar_dosya", "makbuz dosyası (dosya yolu)": "makbuz_dosya"}
-LT = {"mahalle": "Mahalle", "muellif": "Müellif", "islem": "İşlem", "onay": "Onay Durumu"}
-SEED = {
-    "mahalle": "ALİSEYDİ ALPAĞUT ATATÜRK ÇAKALLAR ÇARDAKBELEN ÇELTİKÇİ ÇİVİLİÇAM ÇÖRDÜK DEMİRDERE DERECİK DEREKADI "
-               "DOĞANALAN DURUMTAY FEVZİDEDE FINDICAK HACIAHMET HAMİDİYEKÖY IŞIKLAR KARAOĞLAN KARAPINAR KAVAKLI "
-               "KAYABAŞI KAZANPINAR KİLLİK KÖMÜRCÜKADI KÖREKEM KÖSEHOROZ KOSOVA KOŞUBOĞAZI MELİK MURADİYESARNIÇ "
-               "OCAKLI ORMANKADI PAŞALAR ŞAPÇI SARIMUSTAFALAR SELİMİYE ŞEVKETİYE SİNCANSARNIÇ SÖĞÜTALAN SÜNLÜK "
-               "TAŞPINAR TEPECİK ÜÇBEYLİ VIRACA YALINTAŞ YAMANLI YENİCE YEŞİLOVA YONCAAĞAÇ YUMURCAKLI BEHRAM "
-               "GÜLLÜCE GÜVEÇDERE".split(),
+HDR = {"mahalle": [
+               "ADA AKARCA AKÇAPINAR ALACAAT ALİSEYDİ ALPAĞUT ARALIK"
+               "ATARİYE ATATÜRK AYAZ AĞAÇLI AŞAĞIBALİ BAHARİYE BEHRAM"
+               "BOSTANDERE BOĞAZKÖY BÜK CAMANDAR DALLICA DEMİRDERE DEMİRELİ"
+               "DERE DERECİK DEREKADI DEVECİKONAĞI DORAK DOĞANALAN DOĞANCI"
+               "DURUMTAY DÖLLÜK ESKİBALÇIK ESKİKIZILELMA FEVZİDEDE FINDICAK GARİPÇETEKKE"
+               "GÜLLER GÜLLÜCE GÜNDOĞDU GÜVEM GÜVEÇDERE HACIAHMET HACIALİ"
+               "HAMİDİYE HAMİDİYE(KÖY) HAMZABEY HİSARALTI İLYASÇILAR İNATLAR İNCEALİPINAR"
+               "IŞIKLAR KABULBABA KADİRÇEŞME KAPAKLIOLUK KARACALAR KARAKÖY KARAORMAN"
+               "KARAOĞLAN KARAPINAR KAVAKLI KAYABAŞI KAZANPINAR KELTAŞ KESTELEK"
+               "KİLLİK KOCAKORU KOSOVA KOŞUBOĞAZI KUMKADI KURŞUNLU KÖMÜRCÜKADI"
+               "KÖREKEM KÖSEHOROZ LALAŞAHİN LÜTFİYE MELİK MURADİYESARNIÇ OCAKLI"
+               "ONAÇ ORHANİYE ORMANKADI ORTA OSMANİYE OVAAZATLI PAŞALAR"
+               "SABRİBEY SARIMUSTAFALAR SELİMİYE SİNCANSARNIÇ SOĞUCAK SOĞUKPINAR SÖĞÜTALAN"
+               "SÜNLÜK TAŞKÖPRÜ TAŞPINAR TEPECİK TIRNOVA UĞURLUPINAR VIRACA"
+               "YALINTAŞ YAMANLI YAVELLİ YAYLAÇAYIR YENİ YENİBALÇIK YENİCE"
+               "YENİKIZILELMA YEŞİLOVA YONCAAĞAÇ YUKARIBALİ YUMURCAKLI ZÜFERBEY ÇAKALLAR"
+               "ÇALTILIBÜK ÇAMLICA ÇARDAKBELEN ÇAVUŞ ÇELTİKÇİ ÇIRPAN ÇİVİLİÇAM"
+               "ÇÖMLEKÇİ ÇÖRDÜK ÖMERALTI ÜÇBEYLİ ŞAPÇI ŞEHRİMAN ŞEREFİYE"
+               "ŞEVKETİYE ŞEYHMÜFTÜ".split(),
     "muellif": ["Hüsamettin", "Serkan Abi", "Serhat", "Adnan Abi", "Doruk Harita", "Proses Harita", "Ufuk Ay",
                 "Ramazan AKILLI", "Sebahattin GÖKÇE", "Hazine", "1611/785 Lihkab", "1607/733 Lihkab",
                 "1611/572 Lihkab", "1611/1018 Lihkab", "1607/555 Lihkab"],
@@ -134,7 +142,8 @@ def init_db():
         if sutun not in [r[1] for r in q(f"PRAGMA table_info({tablo})")]:  # eski veritabanını bozmadan yükselt
             q(f"ALTER TABLE {tablo} ADD COLUMN {sutun} {tip}")
     for tur, vals in SEED.items():
-        if not q("SELECT 1 FROM liste WHERE tur=?", (tur,)):
+        # Mahalle listesi her açılışta güvenli biçimde tamamlanır; mevcut/özel kayıtlar silinmez.
+        if tur == "mahalle" or not q("SELECT 1 FROM liste WHERE tur=?", (tur,)):
             for v in vals:
                 q("INSERT OR IGNORE INTO liste VALUES (?,?)", (tur, v))
     if not q("SELECT 1 FROM ayar WHERE ad='onay_v2'"):
