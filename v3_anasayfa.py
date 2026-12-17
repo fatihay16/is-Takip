@@ -9,7 +9,9 @@ import json
 import datetime
 import encumen_kayit as ek
 import v11_ikonlar as v11i
+import v11_gorsel as v11g
 
+KART_IKON = {"mavi": "folder", "yesil": "calendar", "kirmizi": "refresh", "turuncu": "receipt", "mor": "layers"}
 RENKLER = ["#1E7BF2", "#F5A524", "#E5645B", "#2EBE7B", "#9B6AE8", "#8A94A6"]
 
 
@@ -136,7 +138,7 @@ class AnaSayfa(QtWidgets.QWidget):
 
         self.kpi = {}
         kr = QtWidgets.QHBoxLayout()
-        kr.setSpacing(10)
+        kr.setSpacing(14)
         for anahtar, baslik, vurgu in (("acik", "Açık işler", "mavi"), ("encumen", "Bu ay encümen", "yesil"),
                                        ("gecik", "Geciken işler", "kirmizi"), ("harc", "Bu ay tahsil edilen harç", "turuncu"),
                                        ("parsel", "Pasif parsel — onay bekliyor", "mor")):
@@ -156,6 +158,17 @@ class AnaSayfa(QtWidgets.QWidget):
             kv.addWidget(sayi)
             kv.addWidget(b)
             k.mousePressEvent = lambda e, a=anahtar: (self.ana.nb.setCurrentIndex(0), self.ana.kart_tikla(a))
+            # Kayıtlar sayfasındaki kartlarla aynı görünüm: sağ üst ikon + gölge/hover yükselme (tıklama işlevi değişmedi)
+            ik = QtWidgets.QLabel(k)
+            ik.setObjectName("kartIkon")
+            ik.setFixedSize(34, 34)
+            ik.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            ik.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            ik.setPixmap(v11i.ikon(KART_IKON[vurgu], "#FFFFFF", 20).pixmap(20, 20))
+            ik.move(12, 12)
+            k._ikon = ik
+            k.resizeEvent = lambda e, k=k: k._ikon.move(k.width() - 46, 12)
+            v11g.kart_efekti(k)
             kr.addWidget(k, 1)
             self.kpi[anahtar] = sayi
         v.addLayout(kr)
