@@ -1686,17 +1686,16 @@ class AnaPencere(QtWidgets.QMainWindow):
         if not hasattr(self, "_ust_akisi") or not hasattr(self, "_filtre_akisi"):
             return
         genis = self.width() >= 1500
-        bosluk = 14 if genis else 8
-        for duzen in (self._ust_akisi, self._filtre_akisi):
-            if duzen._bosluk != bosluk:
-                duzen._bosluk = bosluk
-                duzen.update()
-                duzen.invalidate()
+        # Araç ve filtre satırları QHBoxLayout/QGridLayout kullanır; AkisDuzeni
+        # olmayan bu düzenlerde _bosluk alanı bulunmaz. Bu nedenle burada
+        # yerleşim nesnelerinin iç alanlarına müdahale edilmez.
         if genis != getattr(self, "_v11_genis_mod", None):
+            # Stil değişimi yeniden resizeEvent tetikleyebilir. Durumu önce
+            # işaretleyerek iç içe çağrıda sonsuz stil güncellemesini önle.
+            self._v11_genis_mod = genis
             app = QtWidgets.QApplication.instance()
             if app is not None:
                 app.setStyleSheet(qss_yap(tema(), genis))
-            self._v11_genis_mod = genis
 
     def _genel_ara_git(self):
         """Üst arama: metni Kayıtlar sekmesindeki mevcut aramaya aktarır (arama/filtre mantığı aynı kalır)."""
