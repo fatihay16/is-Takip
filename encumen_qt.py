@@ -714,7 +714,7 @@ class TarihAraligi(QtWidgets.QWidget):
         self.hz.setCurrentIndex(-1)
         self.hz.activated.connect(lambda _: self.hizli(self.hz.currentText()))
         self._tarih_alanlari.append(("Hızlı seç", self.hz))
-        tarih_esnemeleri = (1.25, 0.9, 0.9, 1.15)
+        tarih_esnemeleri = (125, 90, 90, 115)
         for col, (ad, widget) in enumerate(self._tarih_alanlari):
             self.duzen.addWidget(etiket_ustu(ad, widget), 0, col)
             self.duzen.setColumnStretch(col, tarih_esnemeleri[col])
@@ -1334,7 +1334,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         ]
         for col, widget in enumerate(self._filtre_kontrolleri):
             f2.addWidget(widget, 0, col)
-            f2.setColumnStretch(col, 1.45 if col == 0 else 1)
+            f2.setColumnStretch(col, 145 if col == 0 else 100)
         temizle_dugme = self._dugme("Filtreleri Temizle", self.fil_temizle, ikon_adi="filter")
         self.eksik = QtWidgets.QCheckBox("Dosyası eksik olanlar (✗)")
         self.eksik.setObjectName("v3EksikDosyaFiltresi")
