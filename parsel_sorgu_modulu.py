@@ -12,12 +12,13 @@ import os, sys, re, json, time, sqlite3, threading, unicodedata, html
 from pathlib import Path
 from datetime import datetime, date, timedelta
 import math
-from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer)
+from PySide6.QtCore import (Qt, QThread, Signal, QAbstractTableModel, QModelIndex, QStringListModel, QRectF, QPointF, QTimer,
+                            QObject, QEvent, QRect, QSize, QPoint, QPropertyAnimation, QEasingCurve)
 from PySide6.QtGui import QColor, QBrush, QPainter, QPen, QFont, QPolygonF, QGuiApplication, QPalette, QShortcut, QKeySequence, QAction, QImage, QPixmap, QPdfWriter, QPageSize, QPageLayout
 from PySide6.QtWidgets import (QApplication, QMainWindow, QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                QPushButton, QCheckBox, QComboBox, QLineEdit, QGroupBox, QTableView, QTableWidget,
                                QTableWidgetItem, QHeaderView, QProgressBar, QSpinBox, QTabWidget, QPlainTextEdit,
-                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem, QGraphicsSimpleTextItem, QGraphicsPixmapItem)
+                               QScrollArea, QMessageBox, QFileDialog, QListWidget, QAbstractItemView, QCompleter, QSizePolicy, QFrame, QSplitter, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QMenu, QLayout, QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsPolygonItem, QGraphicsSimpleTextItem, QGraphicsPixmapItem)
 try:
     import encumen_tema as _et  # ortak kurumsal görünüm (yoksa eski görünüm kullanılır)
 except Exception:
@@ -1026,6 +1027,94 @@ class AramaliKutu(QComboBox):
         self.secildi.emit()
 
 
+class AkisSatiri(QLayout):
+    """Sığmayan öğeleri alt satıra saran düzen: düğmeler sabit genişlikte kalıp pencereyi doldurmaz, dar pencerede üst üste binmez."""
+
+    def __init__(self, parent=None, bosluk=8):
+        super().__init__(parent)
+        self._ogeler, self._bosluk = [], bosluk
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item):
+        self._ogeler.append(item)
+
+    def count(self):
+        return len(self._ogeler)
+
+    def itemAt(self, i):
+        return self._ogeler[i] if 0 <= i < len(self._ogeler) else None
+
+    def takeAt(self, i):
+        return self._ogeler.pop(i) if 0 <= i < len(self._ogeler) else None
+
+    def expandingDirections(self):
+        return Qt.Orientation(0)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, genislik):
+        return self._yerlestir(QRect(0, 0, genislik, 0), True)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._yerlestir(rect, False)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        s = QSize()
+        for o in self._ogeler:
+            s = s.expandedTo(o.minimumSize())
+        m = self.contentsMargins()
+        return s + QSize(m.left() + m.right(), m.top() + m.bottom())
+
+    def _yerlestir(self, rect, sadece_olc):
+        m = self.contentsMargins()
+        e = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
+        x, y, satir_h, mevcut = e.x(), e.y(), 0, []
+
+        def satiri_bitir():
+            if not sadece_olc:
+                for o, ox, b in mevcut:
+                    o.setGeometry(QRect(QPoint(ox, y + (satir_h - b.height()) // 2), b))
+        for o in self._ogeler:
+            if o.isEmpty():
+                continue
+            b = o.sizeHint()
+            if x + b.width() > e.right() + 1 and mevcut:
+                satiri_bitir()
+                y += satir_h + self._bosluk
+                x, satir_h, mevcut = e.x(), 0, []
+            mevcut.append((o, x, b))
+            x += b.width() + self._bosluk
+            satir_h = max(satir_h, b.height())
+        if mevcut:
+            satiri_bitir()
+            y += satir_h
+        return y - rect.y() + m.bottom()
+
+
+class SatirHover(QObject):
+    """Tabloda fare altındaki satırı izler (yalnızca çizim vurgusu için; veriye dokunmaz)."""
+
+    def __init__(self, tablo, delege):
+        super().__init__(tablo)
+        self.tablo, self.delege = tablo, delege
+        tablo.viewport().setMouseTracking(True)
+        tablo.viewport().installEventFilter(self)
+
+    def eventFilter(self, nesne, olay):
+        t = olay.type()
+        if t in (QEvent.Type.MouseMove, QEvent.Type.Leave):
+            yeni = self.tablo.indexAt(olay.position().toPoint()).row() if t == QEvent.Type.MouseMove else -1
+            if yeni != self.delege.hover:
+                self.delege.hover = yeni
+                self.tablo.viewport().update()
+        return False
+
+
 class ParselSatirDelegate(QStyledItemDelegate):
     """Aktif/pasif satırları QSS stilinden bağımsız olarak doğrudan çizer."""
 
@@ -1034,7 +1123,22 @@ class ParselSatirDelegate(QStyledItemDelegate):
         "pasif": QColor("#FFD0A3"),  # açık turuncu
     }
 
+    hover = -1
+
     def paint(self, painter, option, index):
+        self._paint_satir(painter, option, index)
+        if index.row() == self.hover and not (option.state & QStyle.StateFlag.State_Selected):
+            c = QColor("#2F8CFF")
+            c.setAlpha(34)
+            painter.save()
+            painter.fillRect(option.rect, c)
+            painter.restore()
+        if index.column() == 0 and (option.state & QStyle.StateFlag.State_Selected):
+            painter.save()   # seçili satırın solunda parlak mavi ince gösterge
+            painter.fillRect(QRect(option.rect.left(), option.rect.top(), 4, option.rect.height()), QColor("#7DB8FF"))
+            painter.restore()
+
+    def _paint_satir(self, painter, option, index):
         model = index.model()
         durum = ""
         if hasattr(model, "satirlar") and 0 <= index.row() < len(model.satirlar):
@@ -3678,61 +3782,64 @@ class App(QMainWindow):
         band = QFrame()
         band.setObjectName("v3ParselHero")
         band.setStyleSheet(f"QFrame#bant{{background:{self.pal['ust_bant']};}}")
-        bl = QVBoxLayout(band)
-        bl.setContentsMargins(24, 17, 24, 17)
-        bl.setSpacing(5)
+        bl = QHBoxLayout(band)   # başlık ve açıklama tek satırda: dikey alan tabloya kalsın
+        bl.setContentsMargins(22, 9, 22, 9)
+        bl.setSpacing(14)
         baslik = QLabel("Parsel Sorgulama")
         baslik.setObjectName("v3ParselHeroTitle")
         alt = QLabel("TKGM kayıtlarını yönetin, parselleri toplu sorgulayın ve değişim hareketlerini tek ekranda takip edin.")
         alt.setObjectName("v3ParselHeroSub")
         alt.setWordWrap(True)
         bl.addWidget(baslik)
-        bl.addWidget(alt)
+        bl.addWidget(alt, 1)
         ana.addWidget(band)
         icerik = QWidget()
         ana.addWidget(icerik, 1)
         ana = QVBoxLayout(icerik)
-        ana.setContentsMargins(22, 18, 22, 14)
-        ana.setSpacing(13)
+        ana.setContentsMargins(18, 10, 18, 8)
+        ana.setSpacing(8)
 
         # İşlemler tek uzun satıra sıkıştırılmasın: iki gruplu, nefes alan araç alanı.
         arac_karti = QFrame()
         arac_karti.setObjectName("v3ParselAracKarti")
-        arac_izgara = QGridLayout(arac_karti)
-        arac_izgara.setContentsMargins(8, 7, 8, 7)
-        arac_izgara.setHorizontalSpacing(6)
-        arac_izgara.setVerticalSpacing(5)
+        arac_izgara = AkisSatiri(arac_karti, bosluk=7)
+        arac_izgara.setContentsMargins(10, 8, 10, 8)
         self.kapalilari_goster = QCheckBox("Kapanan işlerin parsellerini de göster")
         self.kapalilari_goster.setObjectName("v3ParselKapananGoster")
         self.kapalilari_goster.toggled.connect(lambda _v: self.refresh())
         araclar = [
-            ("Excel şablonu oluştur", self.template, 0, 0, False),
-            ("Excel içe aktar", self.import_excel, 0, 1, False),
-            ("İş listesinden aktar", self.is_listesinden_aktar, 0, 2, True),
-            ("Sonuçları İş Takip'e yaz", self.tum_sonuclari_takibe_yaz, 0, 3, False),
-            ("Seçili satırları sil", self.delete_selected, 1, 0, False),
-            ("Listeyi temizle", self.clear_rows, 1, 1, False),
-            ("Hareket servisini ayarla", lambda: HareketAyar(self).exec(), 1, 2, False),
-            ("Excel'e aktar", self.export_excel, 1, 3, False),
+            ("İş listesinden aktar", self.is_listesinden_aktar, True),
+            ("Excel içe aktar", self.import_excel, False),
+            ("Sonuçları İş Takip'e yaz", self.tum_sonuclari_takibe_yaz, False),
+            ("Excel'e aktar", self.export_excel, False),
+            ("Excel şablonu oluştur", self.template, False),
+            ("Seçili satırları sil", self.delete_selected, False),
+            ("Listeyi temizle", self.clear_rows, False),
+            ("Hareket servisini ayarla", lambda: HareketAyar(self).exec(), False),
         ]
-        for metin, komut, satir, sutun, ana_eylem in araclar:
+        for metin, komut, ana_eylem in araclar:
             dugme = self.btn(metin, komut)
-            dugme.setFixedSize(205, 30)
-            dugme.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            dugme.setFixedHeight(30)
+            dugme.setCursor(Qt.CursorShape.PointingHandCursor)
             if ana_eylem:
                 self.vurgu(dugme)
-            arac_izgara.addWidget(dugme, satir, sutun, alignment=Qt.AlignmentFlag.AlignLeft)
-        arac_izgara.addWidget(self.kapalilari_goster, 2, 0, 1, 4)
-        for sutun in range(4):
-            arac_izgara.setColumnStretch(sutun, 0)
+            arac_izgara.addWidget(dugme)
+        arac_izgara.addWidget(self.kapalilari_goster)
+        self.elle_ekle_dugme = QPushButton("＋ Elle parsel ekle")   # elle ekleme formunu açar/kapatır
+        self.elle_ekle_dugme.setObjectName("v3ParselElleEkleDugme")
+        self.elle_ekle_dugme.setCheckable(True)
+        self.elle_ekle_dugme.setFixedHeight(30)
+        self.elle_ekle_dugme.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.elle_ekle_dugme.toggled.connect(lambda a: self.elle_ekle_degis(a))
+        arac_izgara.addWidget(self.elle_ekle_dugme)
         ana.addWidget(arac_karti)
 
         form = QGroupBox("Yeni Parsel Kaydı  ·  Elle Ekle")
         form.setObjectName("v3ParselForm")
         izgara = QGridLayout(form)
-        izgara.setContentsMargins(14, 18, 14, 12)
+        izgara.setContentsMargins(14, 16, 14, 10)
         izgara.setHorizontalSpacing(12)
-        izgara.setVerticalSpacing(7)
+        izgara.setVerticalSpacing(5)
         self.vars = {}
         for i, (etiket, key) in enumerate((("İl", "il"), ("İlçe", "ilce"), ("Mahalle", "mahalle"), ("Ada", "ada"), ("Parsel", "parsel"))):
             _e = QLabel(etiket)
@@ -3756,6 +3863,8 @@ class App(QMainWindow):
         izgara.addWidget(self.vurgu(self.btn("Listeye ekle", self.add_manual)), 1, 5)
         izgara.addWidget(self.btn("Mahalle listesini yenile", self.mahalleleri_yenile), 1, 6)
         ana.addWidget(form)
+        self.elle_ekle_form = form
+        self.elle_ekle_degis(ayar_oku("v3_elle_ekle_acik", "0") == "1", animasyon=False, kaydet=False)
 
         # V2: filtrelerden bağımsız durum sayaçları, mevcut listeyi tek bakışta özetler.
         sayac_bar = QHBoxLayout()
@@ -3764,9 +3873,9 @@ class App(QMainWindow):
                                 ("bekleyen", "Bekleyen"), ("gorunen", "Listelenen")):
             etiket = QLabel(f"{baslik}: 0")
             etiket.setObjectName("v3ParselSayac")
-            etiket.setMinimumHeight(34)
+            etiket.setMinimumHeight(28)
             etiket.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            etiket.setStyleSheet("QLabel#v3ParselSayac{padding:6px 12px;border:1px solid palette(mid);border-radius:8px;font-weight:700;}")
+            etiket.setStyleSheet("QLabel#v3ParselSayac{padding:3px 12px;border:1px solid palette(mid);border-radius:12px;font-weight:700;}")
             self.parsel_sayac_etiketleri[anahtar] = etiket
             sayac_bar.addWidget(etiket)
         sayac_bar.addStretch(1)
@@ -3819,7 +3928,9 @@ class App(QMainWindow):
         # V2: sütun başlıklarına tıklayarak sıralama; sayısal alanlar sayısal sıralanır.
         self.tree.setSortingEnabled(True)
         # QSS stillerinin model BackgroundRole rengini ezmesini önlemek için özel satır çizici.
-        self.tree.setItemDelegate(ParselSatirDelegate(self.tree))
+        self._satir_delege = ParselSatirDelegate(self.tree)
+        self.tree.setItemDelegate(self._satir_delege)
+        self._satir_hover = SatirHover(self.tree, self._satir_delege)
         self.tree.setAlternatingRowColors(False)
         self.tree.setAutoFillBackground(True)
         self.tree.setShowGrid(False)
@@ -3827,7 +3938,7 @@ class App(QMainWindow):
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tree.verticalHeader().setVisible(False)
-        self.tree.verticalHeader().setDefaultSectionSize(34)
+        self.tree.verticalHeader().setDefaultSectionSize(36)
         self.tree.setWordWrap(False)
         bs = self.tree.horizontalHeader()
         bs.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -3901,15 +4012,13 @@ class App(QMainWindow):
         self.parsel_splitter.setStretchFactor(0, 1)
         self.parsel_splitter.setStretchFactor(1, 0)
         self.parsel_splitter.setSizes([930, 340])
-        panel_arac = QHBoxLayout()
-        panel_arac.addStretch(1)
         self.parsel_panel_toggle = QPushButton("Bilgi panelini gizle")
         self.parsel_panel_toggle.setCheckable(True)
         self.parsel_panel_toggle.setChecked(True)
         self.parsel_panel_toggle.setToolTip("Sağdaki seçili parsel bilgi kartını açıp kapatır.")
         self.parsel_panel_toggle.toggled.connect(self.parsel_panel_gorunurlugu)
-        panel_arac.addWidget(self.parsel_panel_toggle)
-        ana.addLayout(panel_arac)
+        self.parsel_panel_toggle.setFixedHeight(28)
+        sayac_bar.addWidget(self.parsel_panel_toggle)   # sayaçlarla aynı satır: ayrı satır harcamaz
         ana.addWidget(self.parsel_splitter, 1)
         self.tree.selectionModel().currentRowChanged.connect(self.parsel_panel_guncelle)
         self.tree.selectionModel().selectionChanged.connect(lambda *_: self.secim_sayaci_guncelle())
@@ -3918,12 +4027,12 @@ class App(QMainWindow):
 
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
-        self.progress.setFixedHeight(10)
+        self.progress.setFixedHeight(6)
         ana.addWidget(self.progress)
-        alt_bar = QHBoxLayout()
         self.status = DurumEtiketi("Hazır. Excel şablonundaki sütunlar: İl, İlçe, Mahalle, Ada, Parsel.")
-        alt_bar.addWidget(self.status, 1)
-        alt_bar.addSpacing(14)
+        ana.addWidget(self.status)   # durum yazısı kendi satırında: dar pencerede kırpılmaz
+        alt_bar = QHBoxLayout()
+        alt_bar.addStretch(1)
         alt_bar.addWidget(QLabel("Günlük üst sınır:"))
         self.limit_spin = QSpinBox()
         self.limit_spin.setRange(1, 100)
@@ -3960,6 +4069,7 @@ class App(QMainWindow):
             QTableView#v3ParselTablo QHeaderView::section { padding:8px 7px; border:0; border-bottom:1px solid palette(mid); font-weight:700; }
             QLineEdit, QComboBox, QSpinBox { min-height:29px; padding:3px 8px; border-radius:6px; }
             QPushButton { min-height:30px; padding:4px 11px; border-radius:7px; }
+            QPushButton#v3ParselElleEkleDugme:checked { background:#E3ECFF; color:#1F5BFF; border:1px solid #1F5BFF; font-weight:700; }
         """
         self.setStyleSheet(self.styleSheet() + v3_qss)
         # V3: tema/QSS uygulanmasından sonra da klasik çoklu satır seçimi açık kalsın.
@@ -4438,6 +4548,42 @@ class App(QMainWindow):
                     out.append(no)
         return out
 
+
+    def elle_ekle_degis(self, ac, animasyon=True, kaydet=True):
+        """Elle parsel ekleme formunu QPropertyAnimation ile açar/kapatır; formdaki kutular ve 'Listeye ekle' işlevi değişmez."""
+        form = self.elle_ekle_form
+        self.elle_ekle_dugme.blockSignals(True)
+        self.elle_ekle_dugme.setChecked(bool(ac))
+        self.elle_ekle_dugme.blockSignals(False)
+        self.elle_ekle_dugme.setText("－ Elle parsel ekle" if ac else "＋ Elle parsel ekle")
+        if kaydet:
+            ayar_yaz("v3_elle_ekle_acik", "1" if ac else "0")
+        eski = getattr(self, "_elle_anim", None)
+        if eski is not None:
+            eski.stop()
+        SINIRSIZ = 16777215
+        if not animasyon or not self.isVisible():
+            form.setMaximumHeight(SINIRSIZ)
+            form.setVisible(bool(ac))
+            return
+        an = QPropertyAnimation(form, b"maximumHeight", self)
+        an.setDuration(200)
+        an.setEasingCurve(QEasingCurve.Type.OutCubic)
+        if ac:
+            form.setMaximumHeight(0)
+            form.setVisible(True)
+            an.setStartValue(0)
+            an.setEndValue(max(form.sizeHint().height(), 90))
+            an.finished.connect(lambda: form.setMaximumHeight(SINIRSIZ))
+        else:
+            an.setStartValue(form.height())
+            an.setEndValue(0)
+            def kapandi():
+                form.setVisible(False)
+                form.setMaximumHeight(SINIRSIZ)
+            an.finished.connect(kapandi)
+        self._elle_anim = an
+        an.start()
 
     def parsel_panel_gorunurlugu(self, gorunur):
         """Panel kapanınca tabloyu kalan alanın tamamına yayar."""
