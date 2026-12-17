@@ -142,7 +142,9 @@ def init_db():
     q(PARSEL_KONTROL_DDL)  # Parsel Sorgu modülünün sonuçları buraya yazar (iş kaydına dokunmaz)
     for ddl in FEN_DDL:  # Fen Klasörü: parsel işlemleri (tevhit/ifraz) eski -> yeni
         q(ddl)
-    for tablo, sutun, tip in (("parsel_kontrol", "zincir", "TEXT"), ("fen_islem", "kilit", "INTEGER DEFAULT 0"),
+    for tablo, sutun, tip in (("parsel_kontrol", "zincir", "TEXT"), ("parsel_kontrol", "alan_eski", "TEXT"),
+                               ("parsel_kontrol", "alan_yeni", "TEXT"), ("parsel_kontrol", "alan_azaldi", "INTEGER DEFAULT 0"),
+                               ("fen_islem", "kilit", "INTEGER DEFAULT 0"),
                               ("fen_islem", "zincir", "TEXT"), ("fen_islem", "alan", "TEXT"), ("fen_islem", "nitelik", "TEXT")):
         if sutun not in [r[1] for r in q(f"PRAGMA table_info({tablo})")]:  # eski veritabanını bozmadan yükselt
             q(f"ALTER TABLE {tablo} ADD COLUMN {sutun} {tip}")
@@ -312,14 +314,15 @@ def sort_key(k, v):
 PARSEL_KONTROL_DDL = """CREATE TABLE IF NOT EXISTS parsel_kontrol (
     work_id INTEGER PRIMARY KEY, parsel_no TEXT, tkgm_mahalle TEXT, durum TEXT, alan TEXT, nitelik TEXT,
     islem_turu TEXT, islem_tarihi TEXT, yeni_parseller TEXT, nihai_aktifler TEXT, aciklama TEXT,
-    son_kontrol TEXT, onay_bekliyor INTEGER DEFAULT 0, zincir TEXT)"""
+    son_kontrol TEXT, onay_bekliyor INTEGER DEFAULT 0, zincir TEXT,
+    alan_eski TEXT, alan_yeni TEXT, alan_azaldi INTEGER DEFAULT 0)"""
 
 
 def parsel_kontrol_oku():
     """{iş_id: sonuç} — Parsel Sorgu'nun bu işe yazdığı en son TKGM sonucu (zincir dahil)."""
     try:
         satirlar = q("SELECT work_id, durum, islem_turu, islem_tarihi, yeni_parseller, nihai_aktifler, aciklama, alan, nitelik, "
-                     "parsel_no, tkgm_mahalle, son_kontrol, onay_bekliyor, zincir FROM parsel_kontrol")
+                     "parsel_no, tkgm_mahalle, son_kontrol, onay_bekliyor, zincir, alan_eski, alan_yeni, alan_azaldi FROM parsel_kontrol")
     except sqlite3.Error:
         return {}
     kol = ("durum", "islem_turu", "islem_tarihi", "yeni", "nihai", "aciklama", "alan", "nitelik", "parsel_no", "tkgm_mahalle",
@@ -332,8 +335,10 @@ def parsel_gosterim(p):
     if not p:
         return {"parsel_durum": "", "parsel_yeni": "", "parsel_onay": ""}
     durum = p["durum"] or ""
-    onay = bool(p["onay"]) and durum == "Pasif"
-    if durum == "Pasif":
+    onay = bool(p["onay"]) and (durum == "Pasif" or bool(p.get("alan_azaldi")))
+    if p.get("alan_azaldi"):
+        metin = ("⚠ " if onay else "") + "Alan Azaldı"
+    elif durum == "Pasif":
         ek = " ".join(x for x in (p["islem_turu"], p["islem_tarihi"]) if x)
         metin = ("⚠ " if onay else "") + "Pasif" + (f" · {ek}" if ek else "")
     elif durum == "Aktif":
