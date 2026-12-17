@@ -813,35 +813,80 @@ def sonuc_ozeti(row):
 TAKIP_SONUC_DDL = """CREATE TABLE IF NOT EXISTS parsel_kontrol (
     work_id INTEGER PRIMARY KEY, parsel_no TEXT, tkgm_mahalle TEXT, durum TEXT, alan TEXT, nitelik TEXT,
     islem_turu TEXT, islem_tarihi TEXT, yeni_parseller TEXT, nihai_aktifler TEXT, aciklama TEXT,
-    son_kontrol TEXT, onay_bekliyor INTEGER DEFAULT 0, zincir TEXT)"""
+    son_kontrol TEXT, onay_bekliyor INTEGER DEFAULT 0, zincir TEXT,
+    alan_eski TEXT, alan_yeni TEXT, alan_azaldi INTEGER DEFAULT 0)"""
+
+
+def _alan_sayiya_cevir(deger):
+    """TKGM alanını Türkçe/uluslararası sayı biçimlerinden güvenli biçimde sayıya çevirir."""
+    import re
+    t = re.sub(r"[^0-9,.-]", "", str(deger or "")).strip()
+    if not t:
+        return None
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+    elif "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif t.count(".") > 1:
+        parcalar = t.split(".")
+        t = "".join(parcalar[:-1]) + "." + parcalar[-1]
+    try:
+        return float(t)
+    except (TypeError, ValueError):
+        return None
 
 
 def takip_sonuc_yaz(takip_db_yolu, work_id, row):
-    """Sorgu sonucunu İş Takip veritabanındaki 'parsel_kontrol' tablosuna işler (iş kaydına dokunmaz).
-    onay_bekliyor=1: parsel PASİF'e yeni döndü, kullanıcı kontrol edip işi kapatmalı (İş Takip onaylayınca 0 yapar)."""
+    """TKGM sonucunu yazar; yalnızca işlem türü tam 'yola terk' ise alan azalmasını ayrıca izler."""
     o = sonuc_ozeti(row)
     con = sqlite3.connect(takip_db_yolu, timeout=15)
     try:
         con.execute(TAKIP_SONUC_DDL)
-        if "zincir" not in [r[1] for r in con.execute("PRAGMA table_info(parsel_kontrol)")]:
-            con.execute("ALTER TABLE parsel_kontrol ADD COLUMN zincir TEXT")  # eski veritabanı
-        onceki = con.execute("SELECT durum, onay_bekliyor FROM parsel_kontrol WHERE work_id=?", (work_id,)).fetchone()
-        if o["durum"] != "Pasif":
-            onay = 0
+        kolonlar = [r[1] for r in con.execute("PRAGMA table_info(parsel_kontrol)")]
+        for ad, tip in (("zincir", "TEXT"), ("alan_eski", "TEXT"), ("alan_yeni", "TEXT"),
+                        ("alan_azaldi", "INTEGER DEFAULT 0")):
+            if ad not in kolonlar:
+                con.execute(f"ALTER TABLE parsel_kontrol ADD COLUMN {ad} {tip}")
+        onceki = con.execute(
+            "SELECT durum, onay_bekliyor, alan, alan_eski, alan_yeni, alan_azaldi "
+            "FROM parsel_kontrol WHERE work_id=?", (work_id,)).fetchone()
+        islem_row = con.execute("SELECT islem FROM kayit WHERE id=?", (work_id,)).fetchone()
+        yalniz_yola_terk = bool(islem_row and str(islem_row[0] or "").strip().casefold() == "yola terk")
+        alan_eski = onceki[3] if onceki else ""
+        alan_yeni = onceki[4] if onceki else ""
+        alan_azaldi = int(onceki[5] or 0) if onceki else 0
+        yeni_sayi = _alan_sayiya_cevir(o["alan"])
+        eski_sayi = _alan_sayiya_cevir(onceki[2]) if onceki else None
+        alan_azalma_yeni = bool(yalniz_yola_terk and eski_sayi is not None and yeni_sayi is not None
+                                and yeni_sayi < eski_sayi)
+        if alan_azalma_yeni:
+            alan_eski = (onceki[4] or onceki[2]) if alan_azaldi else onceki[2]
+            alan_yeni = o["alan"]
+            alan_azaldi = 1
+        elif not alan_azaldi:
+            alan_eski = ""
+            alan_yeni = ""
+        if alan_azalma_yeni:
+            onay = 1
+        elif o["durum"] != "Pasif":
+            onay = (onceki[1] or 0) if onceki and alan_azaldi else 0
         elif onceki and onceki[0] == "Pasif":
             onay = onceki[1] or 0
         else:
             onay = 1
         con.execute("""INSERT INTO parsel_kontrol (work_id, parsel_no, tkgm_mahalle, durum, alan, nitelik, islem_turu,
-            islem_tarihi, yeni_parseller, nihai_aktifler, aciklama, son_kontrol, onay_bekliyor, zincir)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            islem_tarihi, yeni_parseller, nihai_aktifler, aciklama, son_kontrol, onay_bekliyor, zincir,
+            alan_eski, alan_yeni, alan_azaldi)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(work_id) DO UPDATE SET parsel_no=excluded.parsel_no, tkgm_mahalle=excluded.tkgm_mahalle,
             durum=excluded.durum, alan=excluded.alan, nitelik=excluded.nitelik, islem_turu=excluded.islem_turu,
             islem_tarihi=excluded.islem_tarihi, yeni_parseller=excluded.yeni_parseller,
             nihai_aktifler=excluded.nihai_aktifler, aciklama=excluded.aciklama, son_kontrol=excluded.son_kontrol,
-            onay_bekliyor=excluded.onay_bekliyor, zincir=excluded.zincir""",
+            onay_bekliyor=excluded.onay_bekliyor, zincir=excluded.zincir, alan_eski=excluded.alan_eski,
+            alan_yeni=excluded.alan_yeni, alan_azaldi=excluded.alan_azaldi""",
                     (work_id, o["parsel_no"], o["tkgm_mahalle"], o["durum"], o["alan"], o["nitelik"], o["islem_turu"],
-                     o["islem_tarihi"], o["yeni_parseller"], o["nihai_aktifler"], o["aciklama"], o["son_kontrol"], onay, o["zincir"]))
+                     o["islem_tarihi"], o["yeni_parseller"], o["nihai_aktifler"], o["aciklama"], o["son_kontrol"],
+                     onay, o["zincir"], alan_eski, alan_yeni, alan_azaldi))
         con.commit()
     finally:
         con.close()
