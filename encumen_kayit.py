@@ -147,6 +147,33 @@ def liste(tur):
     return sorted((r[0] for r in q("SELECT deger FROM liste WHERE tur=?", (tur,))), key=tr_sira)
 
 
+def muellif_oncelik_sirasi(degerler):
+    """Müellifleri son 90 iş kaydına göre sıralar; yakın dönem kullanımları daha ağır basar."""
+    kayitlar = q(
+        "SELECT muellif FROM kayit WHERE TRIM(COALESCE(muellif,''))<>'' ORDER BY id DESC LIMIT 90"
+    )
+    agirliklar = {}
+    son_gorulme = {}
+    for sira, (ad,) in enumerate(kayitlar):
+        ad = temiz(ad)
+        if not ad:
+            continue
+        # Son 30 kayıt tam ağırlıkta; sonraki iki 30'luk dilim kademeli olarak hafifler.
+        agirlik = 1.0 if sira < 30 else 0.35 if sira < 60 else 0.15
+        agirliklar[ad] = agirliklar.get(ad, 0.0) + agirlik
+        son_gorulme.setdefault(ad, sira)
+
+    # Kullanılmamış müellifler de listede kalır; sadece kullanılanların gerisine sıralanır.
+    return sorted(
+        degerler,
+        key=lambda ad: (
+            -agirliklar.get(ad, 0.0),
+            son_gorulme.get(ad, 10**9),
+            tr_sira(ad)
+        )
+    )
+
+
 def ayar(ad):
     r = q("SELECT deger FROM ayar WHERE ad=?", (ad,))
     return r[0][0] if r else ""
