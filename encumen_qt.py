@@ -1172,9 +1172,8 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         # --- arama + düğmeler + menüler
         satir1 = QtWidgets.QWidget()
-        satir1.setObjectName("v3AracSatir")   # QSS yalnızca widget adlarını yakalar; düzen adı yakalanmıyordu
+        satir1.setObjectName("v3KayitAracCubugu")
         ust = AkisDuzeni(satir1, bosluk=8)
-        ust.setObjectName("v3KayitAracCubugu")
         self._ust_akisi = ust
         self.ara = AraKutu()
         self.ara.setObjectName("v3KayitArama")
@@ -1274,6 +1273,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- açılır-kapanır filtre paneli (görünüm + liste filtreleri + tarih aralığı aynı panelde)
         self.filtre_panel = QtWidgets.QFrame()
         self.filtre_panel.setObjectName("v3FiltrePanel")
+        self.filtre_panel.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.filtre_panel.setStyleSheet("QFrame#v3FiltrePanel { background: transparent; border: none; }")
         fp = QtWidgets.QVBoxLayout(self.filtre_panel)
         fp.setContentsMargins(14, 12, 14, 10)
         fp.setSpacing(8)
@@ -1281,9 +1282,8 @@ class AnaPencere(QtWidgets.QMainWindow):
 
         # --- görünüm + liste filtreleri
         satir2 = QtWidgets.QWidget()
-        satir2.setObjectName("v3AracSatir")
+        satir2.setObjectName("v3KayitFiltreCubugu")
         f2 = AkisDuzeni(satir2, bosluk=8)
-        f2.setObjectName("v3KayitFiltreCubugu")
         self._filtre_akisi = f2
         f2.addWidget(self._ara_cift)
         self.gorunum = QtWidgets.QComboBox()
