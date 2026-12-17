@@ -675,25 +675,30 @@ class TarihAraligi(QtWidgets.QWidget):
         super().__init__()
         self.degis = degis
         self.preset = ""
-        self.duzen = AkisDuzeni(self)
-        self.duzen.setContentsMargins(6, 0, 6, 6)
+        self.duzen = QtWidgets.QGridLayout(self)
+        self.duzen.setContentsMargins(0, 0, 0, 0)
+        self.duzen.setHorizontalSpacing(10)
+        self.duzen.setVerticalSpacing(3)
         self.alan = QtWidgets.QComboBox()
         self.alan.addItems(list(ek.TARIH_ALANLARI))
         self.alan.setCurrentText("Encümen Tarih")
         self.alan.activated.connect(lambda _: self.degis())
-        self.duzen.addWidget(etiket_ustu("Tarih aralığı", self.alan))
         self.kutu = {}
+        self._tarih_alanlari = [("Tarih aralığı", self.alan)]
         for ad in ("Başlangıç", "Bitiş"):
             kt = TarihKutu()
             kt.tiklandi.connect(lambda ad=ad: self._sec(ad))
             self.kutu[ad] = kt
-            self.duzen.addWidget(etiket_ustu(ad, kt))
+            self._tarih_alanlari.append((ad, kt))
         self.hz = QtWidgets.QComboBox()
         self.hz.addItems(["Bu ay", "Geçen ay", "Son 30 gün", "Bu yıl", "Aralığı temizle"])
         self.hz.setPlaceholderText("Hızlı seç")
         self.hz.setCurrentIndex(-1)
         self.hz.activated.connect(lambda _: self.hizli(self.hz.currentText()))
-        self.duzen.addWidget(etiket_ustu("Hızlı seç", self.hz))
+        self._tarih_alanlari.append(("Hızlı seç", self.hz))
+        for col, (ad, widget) in enumerate(self._tarih_alanlari):
+            self.duzen.addWidget(etiket_ustu(ad, widget), 0, col)
+            self.duzen.setColumnStretch(col, 1)
 
     @property
     def bas(self):
@@ -1173,7 +1178,9 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- arama + düğmeler + menüler
         satir1 = QtWidgets.QWidget()
         satir1.setObjectName("v3KayitAracCubugu")
-        ust = AkisDuzeni(satir1, bosluk=8)
+        ust = QtWidgets.QHBoxLayout(satir1)
+        ust.setContentsMargins(0, 0, 0, 0)
+        ust.setSpacing(8)
         self._ust_akisi = ust
         self.ara = AraKutu()
         self.ara.setObjectName("v3KayitArama")
@@ -1283,17 +1290,29 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- görünüm + liste filtreleri
         satir2 = QtWidgets.QWidget()
         satir2.setObjectName("v3KayitFiltreCubugu")
-        f2 = AkisDuzeni(satir2, bosluk=8)
+        f2 = QtWidgets.QGridLayout(satir2)
+        f2.setContentsMargins(0, 0, 0, 0)
+        f2.setHorizontalSpacing(10)
+        f2.setVerticalSpacing(5)
         self._filtre_akisi = f2
-        f2.addWidget(self._ara_cift)
         self.gorunum = QtWidgets.QComboBox()
         self.gorunum.setObjectName("v3KayitGorunum")
         self.gorunum.setMinimumHeight(30)
         self.gorunum.addItems(ek.GORUNUMLER)
         self.gorunum.setMinimumWidth(185)
         self.gorunum.activated.connect(lambda _: self.degis())
-        f2.addWidget(etiket_ustu("Görünüm", self.gorunum))
-        self.lf = ListeFiltreleri(f2, self.degis)
+        self.lf = ListeFiltreleri(None, self.degis)
+        self._filtre_kontrolleri = [
+            self._ara_cift,
+            etiket_ustu("Görünüm", self.gorunum),
+            etiket_ustu("İşlem", self.lf.cb["islem"]),
+            etiket_ustu("Müellif", self.lf.cb["muellif"]),
+            etiket_ustu("Mahalle", self.lf.cb["mahalle"]),
+            etiket_ustu("Durum", self.lf.cb["onay"]),
+        ]
+        for col, widget in enumerate(self._filtre_kontrolleri):
+            f2.addWidget(widget, 0, col)
+            f2.setColumnStretch(col, 1)
         temizle_dugme = self._dugme("Filtreleri Temizle", self.fil_temizle, ikon_adi="filter")
         self.eksik = QtWidgets.QCheckBox("Dosyası eksik olanlar (✗)")
         self.eksik.setObjectName("v3EksikDosyaFiltresi")
@@ -1303,14 +1322,15 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.parsel_f.setObjectName("v3PasifParselFiltresi")
         self.parsel_f.toggled.connect(lambda _: self.degis())
         # Temizle düğmesi ve iki onay kutusu tek grup: alt satıra birlikte geçer, kutu tek başına kalmaz
-        f2.addWidget(cift(temizle_dugme, self.eksik, self.parsel_f, bosluk=14))
-        f2.addStretch(1)
+        # Buton ve işaret kutuları tarih satırına ait; filtre satırında boşluk yaratma.
+        self._filtre_temizle = temizle_dugme
+        self._filtre_secimleri = cift(self.eksik, self.parsel_f, bosluk=14)
         fp.addWidget(satir2)
 
         # --- tarih aralığı + gecikme + kayıtlı filtreler
         self.ta = TarihAraligi(self.degis)
         self.ta.setObjectName("v3KayitTarihFiltreleri")
-        self.ta.duzen._bosluk = 8
+        self.ta.duzen.setHorizontalSpacing(10)
         self.gecik = QtWidgets.QCheckBox("Geciken işler")
         self.gecik.setObjectName("v3GecikenIsFiltresi")
         self.gecik.toggled.connect(lambda _: self.degis())
@@ -1324,13 +1344,26 @@ class AnaPencere(QtWidgets.QMainWindow):
         except ValueError:
             self.esik_kutu.setValue(30)
         self.esik_kutu.valueChanged.connect(lambda _: self._esik_zaman.start())
-        self.ta.duzen.addWidget(self.gecik)
-        self.ta.duzen.addWidget(etiket_ustu("Eşik (gün)", self.esik_kutu))
+        # İkinci filtre satırının sağ tarafı da aynı etiket/kutu hizasında.
+        gecik_alani = QtWidgets.QWidget()
+        gecik_duzen = QtWidgets.QHBoxLayout(gecik_alani)
+        gecik_duzen.setContentsMargins(0, 0, 0, 0)
+        gecik_duzen.setSpacing(8)
+        gecik_duzen.addWidget(self.gecik)
+        gecik_duzen.addWidget(etiket_ustu("Eşik (gün)", self.esik_kutu))
+        self.ta.duzen.addWidget(gecik_alani, 0, 4)
         self.gm = QtWidgets.QMenu(self)
         self.gm.aboutToShow.connect(self.gm_doldur)
-        self.ta.duzen.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm, "filter"))
-        self.ta.duzen.addWidget(self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="search"))
-        self.ta.duzen.addWidget(self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="layers"))
+        self.ta.duzen.addWidget(etiket_ustu("Kayıtlı filtreler", self._menu_dugme("Kayıtlı filtreler", self.gm, "filter")), 0, 5)
+        self.ta.duzen.addWidget(etiket_ustu("Parsel sorgulama", self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="search")), 0, 6)
+        self.ta.duzen.addWidget(etiket_ustu("Pasif kayıtlar", self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="layers")), 0, 7)
+        alt_sag = QtWidgets.QWidget()
+        alt_sag_duzen = QtWidgets.QHBoxLayout(alt_sag)
+        alt_sag_duzen.setContentsMargins(0, 0, 0, 0)
+        alt_sag_duzen.setSpacing(10)
+        alt_sag_duzen.addWidget(self._filtre_secimleri)
+        alt_sag_duzen.addWidget(self._filtre_temizle)
+        self.ta.duzen.addWidget(alt_sag, 0, 8)
         fp.addWidget(self.ta)
         self.filtre_panel_degis(ek.ayar("filtre_panel") != "0", animasyon=False, kaydet=False)   # son durum (varsayılan: açık)
 
