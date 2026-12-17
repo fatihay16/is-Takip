@@ -6,6 +6,7 @@ rem Bu test betigi mevcut dist klasorune ve mevcut EXE'ye DOKUNMAZ.
 set "OUT=dist_onedir_test"
 set "BUILD=build_onedir_test"
 set "DATA_BACKUP=.onedir_test_data"
+set "ICON_ABS=%CD%\%BUILD%\encumen.ico"
 
 echo ============================================
 echo  Imar Uygulamalari - ONEDIR TEST DERLEMESI
@@ -88,8 +89,8 @@ set "PYI_ARGS=--noconfirm --clean --onedir --windowed --name ImarUygulamalari --
 
 rem Ikon dosyasini spec klasorune de koy; PyInstaller goreli yol aramasin.
 if exist "encumen.ico" (
-    copy /y "encumen.ico" "%BUILD%\\encumen.ico" >nul
-    %PY% -m PyInstaller %PYI_ARGS% --icon "%BUILD%\\encumen.ico" --add-data "%BUILD%\\encumen.ico;." encumen_qt.py
+    copy /y "encumen.ico" "%BUILD%\encumen.ico" >nul
+    %PY% -m PyInstaller %PYI_ARGS% --icon "%ICON_ABS%" --add-data "%ICON_ABS%;." encumen_qt.py
 ) else (
     echo UYARI: encumen.ico bulunamadi; simgesiz derleme yapiliyor.
     %PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
