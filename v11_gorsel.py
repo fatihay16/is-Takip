@@ -4,7 +4,9 @@
 Bu modül yalnızca görünümü etkiler. Veritabanı, kayıt iş akışları, TKGM ve iş kuralları
 encumen_qt.py / encumen_kayit.py içinde kalır. Alternatif dalın demo kayıtları kullanılmaz.
 """
-from PySide6 import QtGui
+import sys
+from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6.QtCore import Qt
 
 
 def _font_aileleri(tercihler):
@@ -210,4 +212,170 @@ QWidget#v3AracSatir QLabel, QWidget#v3KayitTarihFiltreleri QLabel {{ font-size: 
 QWidget#v3AracSatir QCheckBox, QWidget#v3KayitTarihFiltreleri QCheckBox {{
     font-size: 10pt; font-weight: 600; spacing: 7px; padding: 0px 2px;
 }}
+
+/* ---- Modernizasyon: filtre paneli, tablo ferahlığı, kart ikonu */
+QFrame#v3FiltrePanel {{ background: {t['KART']}; border: 1px solid {t['KENAR']}; border-radius: 12px; }}
+QPushButton#v3FiltreDugme {{ min-height: 32px; max-height: 34px; padding: 0px 14px; border-radius: 8px; font-size: 10pt; font-weight: 700; }}
+QPushButton#v3FiltreDugme:checked {{ background: {t['SEC']}; color: {t['VURGU']}; border: 1px solid {t['VURGU']}; }}
+QTableView#v3KayitTablosu::item {{ padding: 6px 12px; }}
+QTableView#v3KayitTablosu QHeaderView::section {{ padding: 11px 12px; }}
+QLabel#kartIkon {{ background: rgba(255,255,255,0.22); border-radius: 12px; }}
 """
+
+
+# =====================================================================================================
+# Modernizasyon yardımcıları (YALNIZCA görünüm; veri, SQL ve iş mantığı içermez)
+# =====================================================================================================
+
+def mica_destekli():
+    """Windows 11 (derleme 22621+) ise True. Başka sistemde Mica denenmez; uygulama normal koyu/açık zeminle çalışır."""
+    if sys.platform != "win32":
+        return False
+    try:
+        return sys.getwindowsversion().build >= 22621
+    except Exception:
+        return False
+
+
+def mica_koyu(pencere, koyu):
+    """Başlık çubuğunu temanın açık/koyu durumuna uydurur. Hata olursa sessizce geçer."""
+    if not mica_destekli():
+        return False
+    try:
+        import ctypes
+        deger = ctypes.c_int(1 if koyu else 0)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(int(pencere.winId()), 20, ctypes.byref(deger), 4)  # IMMERSIVE_DARK_MODE
+        return True
+    except Exception:
+        return False
+
+
+def mica_uygula(pencere, koyu=True, acrylic=False):
+    """DWM Mica (varsayılan) veya Acrylic arka planını açar. Başarılıysa True; başarısızsa False (pencere değişmeden kalır)."""
+    if not mica_destekli():
+        return False
+    try:
+        import ctypes
+        hwnd = int(pencere.winId())
+        dwm = ctypes.windll.dwmapi
+        mica_koyu(pencere, koyu)
+        tip = ctypes.c_int(3 if acrylic else 2)      # 2 = Mica, 3 = Acrylic
+        sonuc = dwm.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(tip), 4)   # SYSTEMBACKDROP_TYPE
+        if sonuc != 0:
+            return False
+
+        class _Marj(ctypes.Structure):
+            _fields_ = [("sol", ctypes.c_int), ("sag", ctypes.c_int), ("ust", ctypes.c_int), ("alt", ctypes.c_int)]
+        m = _Marj(-1, -1, -1, -1)
+        dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(m))
+        return True
+    except Exception:
+        return False
+
+
+class NavDugme(QtWidgets.QPushButton):
+    """Sol menü düğmesi: seçili iken solunda parlak mavi dikey gösterge çizer (düğmenin diğer davranışı aynıdır)."""
+
+    def paintEvent(self, olay):
+        super().paintEvent(olay)
+        if self.isChecked():
+            p = QtGui.QPainter(self)
+            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QtGui.QColor("#3B9EFF"))
+            h = self.height() * 0.58
+            p.drawRoundedRect(QtCore.QRectF(0.5, (self.height() - h) / 2, 3.5, h), 1.75, 1.75)
+            p.end()
+
+
+def _duzen_ogesi_bul(duzen, widget):
+    """İç içe düzenlerde widget'ın düzen öğesini bulur (kartın düzenin verdiği asıl konumunu öğrenmek için)."""
+    for i in range(duzen.count()):
+        o = duzen.itemAt(i)
+        if o is None:
+            continue
+        if o.widget() is widget:
+            return o
+        if o.layout() is not None:
+            r = _duzen_ogesi_bul(o.layout(), widget)
+            if r is not None:
+                return r
+    return None
+
+
+class KartEfekti(QtCore.QObject):
+    """Karta yumuşak gölge verir; fare üzerine gelince gölge büyür ve kart hafifçe yukarı kalkar (OutCubic)."""
+
+    YUKSELME = 3   # piksel
+
+    def __init__(self, kart):
+        super().__init__(kart)
+        self.kart = kart
+        self.golge = QtWidgets.QGraphicsDropShadowEffect(kart)
+        self.golge.setColor(QtGui.QColor(0, 0, 0, 80))
+        self.v = 0.0
+        self.taban = None   # kartın düzendeki asıl konumu (yalnızca hover sırasında tutulur)
+        self._yaz(0.0)
+        kart.setGraphicsEffect(self.golge)
+        self.anim = QtCore.QVariantAnimation(self)
+        self.anim.setDuration(160)
+        self.anim.setEasingCurve(QtCore.QEasingCurve.Type.OutCubic)
+        self.anim.valueChanged.connect(self._anim_degeri)
+        self.anim.finished.connect(self._bitti)
+        kart.installEventFilter(self)
+
+    def _anim_degeri(self, v):
+        self.v = float(v)
+        self._yaz(self.v)
+
+    def _bitti(self):
+        if self.v <= 0.001 and self.taban is not None:
+            self.kart.move(self.taban)
+            self.taban = None
+
+    def _yaz(self, v):
+        self.golge.setBlurRadius(16 + 18 * v)
+        self.golge.setOffset(0, 4 + 6 * v)
+        self.golge.setColor(QtGui.QColor(0, 0, 0, int(70 + 40 * v)))
+        if self.taban is not None:   # konum, fare üstüne girildiği andaki yerden hesaplanır (kayma olmaz)
+            self.kart.move(self.taban.x(), self.taban.y() - int(round(self.YUKSELME * v)))
+
+    def eventFilter(self, nesne, olay):
+        t = olay.type()
+        if nesne is self.kart and t in (QtCore.QEvent.Type.Enter, QtCore.QEvent.Type.Leave):
+            giris = t == QtCore.QEvent.Type.Enter
+            if giris:
+                if self.v < 0.001 or self.taban is None:
+                    self.taban = self.kart.pos()
+                self.kart.raise_()
+            self.anim.stop()
+            self.anim.setStartValue(self.v)
+            self.anim.setEndValue(1.0 if giris else 0.0)
+            self.anim.start()
+        return False
+
+
+def kart_efekti(kart):
+    """Kart widget'ına gölge + hover yükselme efekti ekler; efekt nesnesini döndürür (kartta saklanır)."""
+    kart._kart_efekti = KartEfekti(kart)
+    return kart._kart_efekti
+
+
+def solma_gecisi(sayfa, ms=180):
+    """Sayfa açılırken hafif belirme animasyonu. Bitince efekt kaldırılır (tablo çizimi yavaşlamasın)."""
+    try:
+        if sayfa.graphicsEffect() is not None:
+            return
+        efekt = QtWidgets.QGraphicsOpacityEffect(sayfa)
+        efekt.setOpacity(0.0)
+        sayfa.setGraphicsEffect(efekt)
+        anim = QtCore.QPropertyAnimation(efekt, b"opacity", sayfa)
+        anim.setDuration(ms)
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QtCore.QEasingCurve.Type.OutCubic)
+        anim.finished.connect(lambda: sayfa.setGraphicsEffect(None))
+        sayfa._gecis_anim = anim
+        anim.start()
+    except RuntimeError:
+        pass
