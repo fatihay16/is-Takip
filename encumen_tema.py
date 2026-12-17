@@ -746,10 +746,10 @@ QTableWidget QHeaderView::section, QTableView QHeaderView::section {{
     border:none; border-bottom:2px solid {t['KENAR']};
     font-weight:700;
 }}
+/* Ana kayıt ekranı araç ve filtre satırları çerçevesiz; alanı arka planla bütünleştir. */
 QWidget#v3KayitAracCubugu, QWidget#v3KayitFiltreCubugu,
 QWidget#v3KayitTarihFiltreleri {{
-    background:{t['KART']}; border:1px solid {t['KENAR']};
-    border-radius:11px; padding:5px;
+    background:transparent; border:none; border-radius:0; padding:0;
 }}
 QLabel#v3PageTitle {{ font-size:17pt; padding:3px 0px; }}
 QLabel#v3PageSubtitle {{ font-size:9.5pt; }}
