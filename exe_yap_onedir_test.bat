@@ -43,9 +43,9 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/5] Mevcut veriler kopyalaniyor...
-if exist "%DATA_BACKUP%" rmdir /s /q "%DATA_BACKUP%"
-mkdir "%DATA_BACKUP%"
+echo [1/5] Mevcut veriler guvenceye aliniyor...
+rem Bu yedek klasoru hata durumunda da silinmez.
+if not exist "%DATA_BACKUP%" mkdir "%DATA_BACKUP%"
 
 if exist "dist\imar_kayitlari.db" (
     copy /y "dist\imar_kayitlari.db" "%DATA_BACKUP%\imar_kayitlari.db" >nul
