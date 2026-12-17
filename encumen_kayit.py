@@ -49,7 +49,7 @@ SEED = {
                "DERE DERECİK DEREKADI DEVECİKONAĞI DORAK DOĞANALAN DOĞANCI "
                "DURUMTAY DÖLLÜK ESKİBALÇIK ESKİKIZILELMA FEVZİDEDE FINDICAK GARİPÇETEKKE "
                "GÜLLER GÜLLÜCE GÜNDOĞDU GÜVEM GÜVEÇDERE HACIAHMET HACIALİ "
-               "HAMİDİYE HAMİDİYE(KÖY) HAMZABEY HİSARALTI İLYASÇILAR İNATLAR İNCEALİPINAR "
+               "HAMİDİYE HAMİDİYEKÖYÜ HAMZABEY HİSARALTI İLYASÇILAR İNATLAR İNCEALİPINAR "
                "IŞIKLAR KABULBABA KADİRÇEŞME KAPAKLIOLUK KARACALAR KARAKÖY KARAORMAN "
                "KARAOĞLAN KARAPINAR KAVAKLI KAYABAŞI KAZANPINAR KELTAŞ KESTELEK "
                "KİLLİK KOCAKORU KOSOVA KOŞUBOĞAZI KUMKADI KURŞUNLU KÖMÜRCÜKADI "
@@ -169,6 +169,17 @@ def init_db():
             "ŞEREFİYEŞEVKETİYE"
     ]
     q("DELETE FROM liste WHERE tur='mahalle' AND deger IN (" + ",".join("?" for _ in hatali_mahalleler) + ")", hatali_mahalleler)
+    # HAMİDİYE(KÖY) eski adını tek seferlik olarak HAMİDİYEKÖYÜ biçimine dönüştür.
+    # Ana işler, silinen/arşiv kayıtları ve fen işlem kayıtları korunarak güncellenir.
+    if not q("SELECT 1 FROM ayar WHERE ad='mahalle_hamidiye_koyu_v1'"):
+        for tablo in ("kayit", "silinen", "fen_islem"):
+            kolonlar = [r[1] for r in q(f"PRAGMA table_info({tablo})")]
+            if "mahalle" in kolonlar:
+                q(f"UPDATE {tablo} SET mahalle=? WHERE TRIM(COALESCE(mahalle,''))=?",
+                  ("HAMİDİYEKÖYÜ", "HAMİDİYE(KÖY)"))
+        q("DELETE FROM liste WHERE tur='mahalle' AND deger=?", ("HAMİDİYE(KÖY)",))
+        q("INSERT OR IGNORE INTO liste VALUES ('mahalle',?)", ("HAMİDİYEKÖYÜ",))
+        q("INSERT OR REPLACE INTO ayar VALUES ('mahalle_hamidiye_koyu_v1','1')")
     for tur, vals in SEED.items():
         # Mahalle listesi her açılışta güvenli biçimde tamamlanır; mevcut/özel kayıtlar silinmez.
         if tur == "mahalle" or not q("SELECT 1 FROM liste WHERE tur=?", (tur,)):
