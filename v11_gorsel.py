@@ -220,6 +220,26 @@ QPushButton#v3FiltreDugme:checked {{ background: {t['SEC']}; color: {t['VURGU']}
 QTableView#v3KayitTablosu::item {{ padding: 6px 12px; }}
 QTableView#v3KayitTablosu QHeaderView::section {{ padding: 11px 12px; }}
 QLabel#kartIkon {{ background: rgba(255,255,255,0.22); border-radius: 12px; }}
+
+/* ---- Kayıtlar: araç çubuğu + filtre paneli (referans görsel); yalnızca bu nesne adlarına bağlı */
+QWidget#v3KayitAracCubugu QPushButton, QWidget#v3KayitAracCubugu QToolButton,
+QWidget#v3KayitTarihFiltreleri QPushButton, QWidget#v3KayitTarihFiltreleri QToolButton {{
+    min-height: 28px; max-height: 30px; padding: 0px 12px; margin: 0px; border-radius: 8px; font-size: 10pt; font-weight: 600;
+}}
+QWidget#v3KayitAracCubugu QPushButton[menuBtn="1"], QWidget#v3KayitTarihFiltreleri QPushButton[menuBtn="1"] {{ padding-right: 26px; }}
+QWidget#v3KayitFiltreCubugu QLineEdit, QWidget#v3KayitFiltreCubugu QComboBox {{ min-height: 29px; border-radius: 8px; font-size: 10.5pt; }}
+QWidget#v3KayitTarihFiltreleri QLineEdit, QWidget#v3KayitTarihFiltreleri QComboBox, QWidget#v3KayitTarihFiltreleri QSpinBox {{
+    min-height: 29px; max-height: 30px; padding: 0px 10px; border-radius: 8px; font-size: 10.5pt;
+}}
+QWidget#v3KayitTarihFiltreleri QCheckBox {{ font-size: 10.5pt; }}
+QFrame#v3FiltrePanel QLabel#v3AlanEtiketi, QWidget#v3KayitTarihFiltreleri QLabel#v3AlanEtiketi, QFrame#v3FiltrePanel QLabel#v3KayitAraEtiket {{
+    color: {t['SOLUK']}; font-size: 9pt; font-weight: 500; background: transparent;
+}}
+QLabel#v3TarihAyrac {{ color: {t['SOLUK']}; background: transparent; font-size: 10pt; }}
+QPushButton#v3FiltreDugme {{ padding: 0px 28px 0px 14px; min-height: 28px; max-height: 30px; }}
+QPushButton#v3FiltreKapat {{ border: none; background: transparent; padding: 0px; margin: 0px; border-radius: 6px; }}
+QPushButton#v3FiltreKapat:hover {{ background: {t['SEC']}; }}
+QLabel#v3FiltreRozet {{ background: {t['VURGU']}; color: #FFFFFF; border-radius: 9px; font-size: 8pt; font-weight: 700; }}
 """
 
 
