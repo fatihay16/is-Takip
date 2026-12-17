@@ -6,6 +6,7 @@ rem Bu test betigi mevcut dist klasorune ve mevcut EXE'ye DOKUNMAZ.
 set "OUT=dist_onedir_test"
 set "BUILD=build_onedir_test"
 set "DATA_BACKUP=.onedir_test_data"
+set "ICON=%CD%\encumen.ico"
 
 echo ============================================
 echo  Imar Uygulamalari - ONEDIR TEST DERLEMESI
@@ -44,7 +45,6 @@ if errorlevel 1 (
 
 echo.
 echo [1/5] Mevcut veriler guvenceye aliniyor...
-rem Bu yedek klasoru hata durumunda da silinmez.
 if not exist "%DATA_BACKUP%" mkdir "%DATA_BACKUP%"
 
 if exist "dist\imar_kayitlari.db" (
@@ -87,8 +87,8 @@ echo.
 echo [4/5] ONEDIR paket olusturuluyor...
 set "PYI_ARGS=--noconfirm --clean --onedir --windowed --name ImarUygulamalari --distpath %OUT% --workpath %BUILD%\work --specpath %BUILD% --paths . --hidden-import encumen_qt_pencereler --hidden-import encumen_qt_sekmeler --hidden-import encumen_tema --hidden-import v11_gorsel --hidden-import v11_ikonlar --hidden-import v3_anasayfa --hidden-import encumen_kayit --hidden-import parsel_baslat --hidden-import parsel_sorgu_modulu --hidden-import ebys_ustyazi"
 
-if exist encumen.ico (
-    %PY% -m PyInstaller %PYI_ARGS% --icon "encumen.ico" --add-data "encumen.ico;." encumen_qt.py
+if exist "%ICON%" (
+    %PY% -m PyInstaller %PYI_ARGS% --icon "%ICON%" --add-data "%ICON%;." encumen_qt.py
 ) else (
     %PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
 )
