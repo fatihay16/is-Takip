@@ -708,7 +708,7 @@ class PasifListe(QtWidgets.QDialog):
         self.sadece.setObjectName("v3PasifOnayFiltresi")
         # Bekleyen pasif parsel varsa ilk açılışta yalnızca onları göster;
         # hiç bekleyen yoksa tüm geçmiş pasif kayıtları göster.
-        bekleyen_var = any(p.get("durum") == "Pasif" and p.get("onay")
+        bekleyen_var = any((p.get("durum") == "Pasif" or p.get("alan_azaldi")) and p.get("onay")
                            for p in ek.parsel_kontrol_oku().values())
         self.sadece.setChecked(bekleyen_var)
         self.sadece.toggled.connect(lambda _: self.yukle())
