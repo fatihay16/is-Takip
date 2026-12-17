@@ -86,8 +86,14 @@ echo.
 echo [4/5] ONEDIR paket olusturuluyor...
 set "PYI_ARGS=--noconfirm --clean --onedir --windowed --name ImarUygulamalari --distpath %OUT% --workpath %BUILD%\work --specpath %BUILD% --paths . --hidden-import encumen_qt_pencereler --hidden-import encumen_qt_sekmeler --hidden-import encumen_tema --hidden-import v11_gorsel --hidden-import v11_ikonlar --hidden-import v3_anasayfa --hidden-import encumen_kayit --hidden-import parsel_baslat --hidden-import parsel_sorgu_modulu --hidden-import ebys_ustyazi"
 
-rem Test derlemesinde ikon eklenmez; spec icindeki goreli ikon yolu hatasini onler.
-%PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
+rem Ikon dosyasini spec klasorune de koy; PyInstaller goreli yol aramasin.
+if exist "encumen.ico" (
+    copy /y "encumen.ico" "%BUILD%\\encumen.ico" >nul
+    %PY% -m PyInstaller %PYI_ARGS% --icon "%BUILD%\\encumen.ico" --add-data "%BUILD%\\encumen.ico;." encumen_qt.py
+) else (
+    echo UYARI: encumen.ico bulunamadi; simgesiz derleme yapiliyor.
+    %PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
+)
 if errorlevel 1 (
     echo.
     echo HATA: ONEDIR test derlemesi olusturulamadi.
