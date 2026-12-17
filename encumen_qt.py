@@ -2327,6 +2327,9 @@ class AnaPencere(QtWidgets.QMainWindow):
                 dict.fromkeys(str(x).strip() for x in ek.liste(tur) if str(x).strip()),
                 key=ek.tr_sira
             )
+            # Müelliflerde toplam iş sayısı değil, son 90 kaydın azalan ağırlıklı kullanımı esas alınır.
+            if alan == "muellif":
+                degerler = ek.muellif_oncelik_sirasi(degerler)
 
             def sonuclari_goster(metin=""):
                 aranan = ek.tr_lower(metin.strip())
