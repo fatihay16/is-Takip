@@ -326,7 +326,7 @@ def parsel_kontrol_oku():
     except sqlite3.Error:
         return {}
     kol = ("durum", "islem_turu", "islem_tarihi", "yeni", "nihai", "aciklama", "alan", "nitelik", "parsel_no", "tkgm_mahalle",
-           "son_kontrol", "onay", "zincir")
+           "son_kontrol", "onay", "zincir", "alan_eski", "alan_yeni", "alan_azaldi")
     return {r[0]: dict(zip(kol, [x if x is not None else "" for x in r[1:]])) for r in satirlar}
 
 
