@@ -2212,7 +2212,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             if d.get("parsel_onay"):
                 parsel += 1
             t = ek.tarih_oku(d["makbuz_tarihi"])
-            if t and (t.year, t.month) == (bg.year, bg.month):
+            if ek.harc_tahsil_edildi_mi(d.get("onay")) and t and (t.year, t.month) == (bg.year, bg.month):
                 harc += ek.para(d["alinan_ucret"])
         self.kartlar["acik"].yaz(str(acik))
         self.kartlar["encumen"].yaz(str(encumen))
