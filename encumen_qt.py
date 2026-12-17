@@ -615,6 +615,21 @@ def cift(*widgetlar, bosluk=6):
     return k
 
 
+def etiket_ustu(ad, widget, nesne_adi=""):
+    """Filtre alanlarında etiketi kontrolün üstünde, dikey ve hizalı göster."""
+    k = QtWidgets.QWidget()
+    if nesne_adi:
+        k.setObjectName(nesne_adi)
+    v = QtWidgets.QVBoxLayout(k)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(3)
+    etiket = QtWidgets.QLabel(ad)
+    etiket.setObjectName("v3AlanEtiketi")
+    v.addWidget(etiket)
+    v.addWidget(widget)
+    return k
+
+
 class TarihKutu(QtWidgets.QLineEdit):
     tiklandi = QtCore.Signal()
 
@@ -666,19 +681,19 @@ class TarihAraligi(QtWidgets.QWidget):
         self.alan.addItems(list(ek.TARIH_ALANLARI))
         self.alan.setCurrentText("Encümen Tarih")
         self.alan.activated.connect(lambda _: self.degis())
-        self.duzen.addWidget(cift(QtWidgets.QLabel("Tarih aralığı:"), self.alan))
+        self.duzen.addWidget(etiket_ustu("Tarih aralığı", self.alan))
         self.kutu = {}
         for ad in ("Başlangıç", "Bitiş"):
             kt = TarihKutu()
             kt.tiklandi.connect(lambda ad=ad: self._sec(ad))
             self.kutu[ad] = kt
-            self.duzen.addWidget(cift(QtWidgets.QLabel(ad + ":"), kt))
+            self.duzen.addWidget(etiket_ustu(ad, kt))
         self.hz = QtWidgets.QComboBox()
         self.hz.addItems(["Bu ay", "Geçen ay", "Son 30 gün", "Bu yıl", "Aralığı temizle"])
         self.hz.setPlaceholderText("Hızlı seç")
         self.hz.setCurrentIndex(-1)
         self.hz.activated.connect(lambda _: self.hizli(self.hz.currentText()))
-        self.duzen.addWidget(self.hz)
+        self.duzen.addWidget(etiket_ustu("Hızlı seç", self.hz))
 
     @property
     def bas(self):
@@ -740,7 +755,7 @@ class ListeFiltreleri:
             cb = AramaliCombo(degis)
             cb.addItem("(Tümü)")
             cb.setEditText("(Tümü)")
-            duzen.addWidget(cift(QtWidgets.QLabel(ad + ":"), cb))
+            duzen.addWidget(etiket_ustu(ad, cb))
             self.cb[k] = cb
 
     def yenile(self):
@@ -1277,7 +1292,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.gorunum.addItems(ek.GORUNUMLER)
         self.gorunum.setMinimumWidth(185)
         self.gorunum.activated.connect(lambda _: self.degis())
-        f2.addWidget(cift(QtWidgets.QLabel("Görünüm:"), self.gorunum))
+        f2.addWidget(etiket_ustu("Görünüm", self.gorunum))
         self.lf = ListeFiltreleri(f2, self.degis)
         temizle_dugme = self._dugme("Filtreleri Temizle", self.fil_temizle, ikon_adi="filter")
         self.eksik = QtWidgets.QCheckBox("Dosyası eksik olanlar (✗)")
@@ -1309,7 +1324,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         except ValueError:
             self.esik_kutu.setValue(30)
         self.esik_kutu.valueChanged.connect(lambda _: self._esik_zaman.start())
-        self.ta.duzen.addWidget(cift(self.gecik, QtWidgets.QLabel("Eşik (gün):"), self.esik_kutu, bosluk=8))
+        self.ta.duzen.addWidget(self.gecik)
+        self.ta.duzen.addWidget(etiket_ustu("Eşik (gün)", self.esik_kutu))
         self.gm = QtWidgets.QMenu(self)
         self.gm.aboutToShow.connect(self.gm_doldur)
         self.ta.duzen.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm, "filter"))
