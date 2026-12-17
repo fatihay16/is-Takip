@@ -718,7 +718,7 @@ class TarihAraligi(QtWidgets.QWidget):
         for col, (ad, widget) in enumerate(self._tarih_alanlari):
             self.duzen.addWidget(etiket_ustu(ad, widget), 0, col)
             self.duzen.setColumnStretch(col, tarih_esnemeleri[col])
-        for col, agirlik in enumerate((1.25, 1.1, 1.1, 1.2, 2.5), start=4):
+        for col, agirlik in enumerate((125, 110, 110, 120, 250), start=4):
             self.duzen.setColumnStretch(col, agirlik)
 
     @property
