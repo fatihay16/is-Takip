@@ -2273,7 +2273,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.son = (self.model.rows[index.row()][0], ek.TV_COLS[index.column()])
 
     def durum_hizli_secim(self, index):
-        """Mahalle, İşlem, Müellif ve Onay hücrelerine tek tıklamayla güncel seçim listesini aç."""
+        """Liste hücrelerine tek tıklamayla seçim açar; mahalle ve müellifte aramalı menü kullanır."""
         if not index.isValid():
             return
         alan = ek.TV_COLS[index.column()]
@@ -2281,15 +2281,88 @@ class AnaPencere(QtWidgets.QMainWindow):
         if not tur:
             return
         iid = self.model.rows[index.row()][0]
+        konum = self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft())
+
+        # Kalabalık listelerde arama kutusu: her açılışta güncel DB listesini alır.
+        if alan in ("mahalle", "muellif"):
+            menu = QtWidgets.QMenu(self)
+            menu.setMinimumWidth(340)
+            govde = QtWidgets.QWidget(menu)
+            duzen = QtWidgets.QVBoxLayout(govde)
+            duzen.setContentsMargins(8, 8, 8, 8)
+            duzen.setSpacing(7)
+
+            arama = QtWidgets.QLineEdit(govde)
+            arama.setClearButtonEnabled(True)
+            arama.setPlaceholderText(
+                "Mahalle aramak için buraya yazın..." if alan == "mahalle"
+                else "Müellif aramak için buraya yazın..."
+            )
+            arama.setMinimumHeight(34)
+            liste = QtWidgets.QListWidget(govde)
+            liste.setMinimumWidth(320)
+            liste.setMaximumHeight(300)
+            liste.setUniformItemSizes(True)
+            liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            bilgi = QtWidgets.QLabel(govde)
+            bilgi.setStyleSheet("color: palette(mid); padding-left: 3px;")
+            duzen.addWidget(arama)
+            duzen.addWidget(liste)
+            duzen.addWidget(bilgi)
+
+            secim = {"deger": None}
+            # Liste yöneticisindeki güncel değerler korunur; bu ekranda alfabetik gösterilir.
+            degerler = sorted(
+                dict.fromkeys(str(x).strip() for x in ek.liste(tur) if str(x).strip()),
+                key=lambda x: ek.tr_lower(x)
+            )
+
+            def sonuclari_goster(metin=""):
+                aranan = ek.tr_lower(metin.strip())
+                liste.clear()
+                bulunan = [x for x in degerler if aranan in ek.tr_lower(x)]
+                for deger in bulunan:
+                    liste.addItem(deger)
+                bilgi.setText(f"{len(bulunan)} sonuç" if bulunan else "Eşleşen kayıt bulunamadı")
+                if bulunan:
+                    liste.setCurrentRow(0)
+
+            def secimi_yap(item=None):
+                if item is None and liste.count():
+                    item = liste.item(0)
+                if item is not None:
+                    secim["deger"] = item.text()
+                    menu.close()
+
+            def klavye_asagi():
+                if liste.count():
+                    liste.setFocus()
+                    liste.setCurrentRow(0)
+
+            arama.textChanged.connect(sonuclari_goster)
+            arama.returnPressed.connect(lambda: secimi_yap())
+            arama.installEventFilter(self)
+            liste.itemClicked.connect(secimi_yap)
+            liste.itemActivated.connect(secimi_yap)
+            arama.setFocus()
+            sonuclari_goster()
+            widget_eylem = QtWidgets.QWidgetAction(menu)
+            widget_eylem.setDefaultWidget(govde)
+            menu.addAction(widget_eylem)
+            menu.aboutToShow.connect(lambda: QtCore.QTimer.singleShot(0, arama.setFocus))
+            menu.exec(konum)
+            if secim["deger"] is not None:
+                self.kaydet(iid, alan, secim["deger"])
+            return
+
+        # İşlem ve Onay Durumu mevcut seçim menüsünü kullanmaya devam eder.
         menu = QtWidgets.QMenu(self)
-        # Seçenekler her tıklamada veritabanından okunur; Seçim Listeleri'ndeki
-        # ekleme, silme ve sıralama değişiklikleri anında burada da geçerli olur.
         for deger in ek.liste(tur):
             eylem = menu.addAction(deger)
             eylem.setData(deger)
             if alan == "onay":
                 eylem.setIcon(self._durum_ikonu(ek.DURUM_UI.get(deger, "#808080")))
-        secilen = menu.exec(self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft()))
+        secilen = menu.exec(konum)
         if secilen is not None:
             self.kaydet(iid, alan, secilen.data())
 
