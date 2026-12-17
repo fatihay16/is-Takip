@@ -668,8 +668,9 @@ class Silinenler(QtWidgets.QDialog):
 # ---------------------------------------------------------------- Pasif parseller
 class PasifListe(QtWidgets.QDialog):
     """Pasife düşen parsellerin listesi; çift tıkla hareket zinciri açılır."""
-    BASLIK = [("Onay", 90), ("Mahalle", 130), ("Sorgulanan parsel", 120), ("Alan (m²)", 90), ("Nitelik", 120),
-              ("Yeni (aktif) parseller", 220), ("İşlem", 170), ("İş no", 60), ("İş durumu", 130), ("Son kontrol", 120)]
+    BASLIK = [("Onay", 100), ("Mahalle", 130), ("Sorgulanan parsel", 120), ("Alan (m²)", 90),
+              ("Önceki alan", 100), ("Yeni alan", 100), ("Azalma", 90), ("Nitelik", 120),
+              ("Yeni (aktif) parseller", 190), ("İşlem", 150), ("İş no", 60), ("İş durumu", 130), ("Son kontrol", 120)]
 
     def __init__(self, app):
         super().__init__(app)
@@ -685,7 +686,7 @@ class PasifListe(QtWidgets.QDialog):
         baslik = QtWidgets.QLabel("Pasif Parsel Takibi")
         baslik.setObjectName("v3PasifBaslik")
         v.addWidget(baslik)
-        ac = QtWidgets.QLabel("TKGM sorgusunda pasif duruma geçen parselleri ve bunlardan oluşan yeni aktif parselleri izleyin. Bir satıra çift tıklayarak parsel hareket zincirini açabilirsiniz.")
+        ac = QtWidgets.QLabel("TKGM sorgusunda pasife geçen parselleri ve yalnızca Yola terk işlerinde alanı azalan parselleri izleyin. Alan azalması için önceki alan, yeni alan ve fark ayrı gösterilir.")
         ac.setObjectName("v3PasifAciklama")
         ac.setWordWrap(True)
         v.addWidget(ac)
@@ -736,11 +737,12 @@ class PasifListe(QtWidgets.QDialog):
         aranan = ek.tr_lower(self.ara.text().strip())
         satirlar = []
         for wid, p in pk.items():
-            if p["durum"] != "Pasif" or (self.sadece.isChecked() and not p["onay"]):
+            alan_azaldi = bool(p.get("alan_azaldi"))
+            if (p["durum"] != "Pasif" and not alan_azaldi) or (self.sadece.isChecked() and not p["onay"]):
                 continue
             mh, ap, jonay = isler.get(wid, ("", "", ""))
             yeni_metin = p["nihai"] or p["yeni"] or ""
-            if aranan and aranan not in ek.tr_lower(" ".join([mh or "", ap or "", p["parsel_no"] or "", yeni_metin, p["nitelik"] or ""])):
+            if aranan and aranan not in ek.tr_lower(" ".join([mh or "", ap or "", p["parsel_no"] or "", yeni_metin, p["nitelik"] or "", p.get("alan_eski") or "", p.get("alan_yeni") or ""])):
                 continue
             satirlar.append((ek.tarih_oku(p["islem_tarihi"]) or datetime.date.min, wid, p, mh, ap, jonay, yeni_metin))
         satirlar.sort(key=lambda x: (x[0], x[1]), reverse=True)
@@ -751,12 +753,30 @@ class PasifListe(QtWidgets.QDialog):
             for x in ek.parselleri_coz(p["parsel_no"]):
                 if x not in eski:
                     eski.append(x)
+            eski_alan = p.get("alan_eski") or ""
+            yeni_alan = p.get("alan_yeni") or ""
+            fark = ""
+            if eski_alan and yeni_alan:
+                def sayiya_cevir(v):
+                    t = str(v).replace("m²", "").replace("m2", "").replace(" ", "")
+                    if "," in t and "." in t:
+                        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+                    elif "," in t:
+                        t = t.replace(".", "").replace(",", ".")
+                    try:
+                        return float(t)
+                    except ValueError:
+                        return None
+                e, y = sayiya_cevir(eski_alan), sayiya_cevir(yeni_alan)
+                if e is not None and y is not None:
+                    fark = f"{e-y:,.2f} m²".replace(",", "X").replace(".", ",").replace("X", ".")
             self.kayitlar[wid] = {"mahalle": mh or "", "tur": p["islem_turu"], "tarih": p["islem_tarihi"], "aciklama": p["aciklama"],
-                                  "alan": p["alan"], "nitelik": p["nitelik"], "eski": eski, "yeni": ek.parselleri_coz(yeni_metin),
-                                  "parsel_no": p["parsel_no"], "zincir": p["zincir"], "durum": "Pasif", "kaynak": "TKGM",
+                                  "alan": p["alan"], "alan_eski": eski_alan, "alan_yeni": yeni_alan, "alan_azaldi": alan_azaldi,
+                                  "alan_farki": fark, "nitelik": p["nitelik"], "eski": eski, "yeni": ek.parselleri_coz(yeni_metin),
+                                  "parsel_no": p["parsel_no"], "zincir": p["zincir"], "durum": "Alan Azaldı" if alan_azaldi else "Pasif", "kaynak": "TKGM",
                                   "work_id": wid}
             vals = ["⚠ Bekliyor" if p["onay"] else "Onaylandı", mh or "(iş silinmiş)", ek.no_etiket(p["parsel_no"]), p["alan"] or "–",
-                    p["nitelik"] or "–", yeni_metin.replace("; ", ", ") or "–",
+                    eski_alan or "–", yeni_alan or "–", fark or "–", p["nitelik"] or "–", yeni_metin.replace("; ", ", ") or "–",
                     f"{p['islem_turu']} {p['islem_tarihi']}".strip() or "–", f"#{wid}", jonay or "–",
                     (p["son_kontrol"] or "").replace("T", " ")[:16]]
             n = self.tv.rowCount()
@@ -769,7 +789,8 @@ class PasifListe(QtWidgets.QDialog):
                     it.setForeground(QtGui.QBrush(QtGui.QColor(ek.KIRMIZI)))
                 self.tv.setItem(n, c, it)
         bek = sum(1 for _, _, p, *_ in satirlar if p["onay"])
-        self.say.setText(f"{len(satirlar)} pasif parsel  ·  {bek} onay bekliyor")
+        alan_say = sum(1 for _, _, p, *_ in satirlar if p.get("alan_azaldi"))
+        self.say.setText(f"{len(satirlar)} kayıt · {bek} onay bekliyor · {alan_say} alan azalması")
 
     def secili(self):
         sat = sorted({i.row() for i in self.tv.selectionModel().selectedRows()})
