@@ -170,6 +170,7 @@ QDateEdit::drop-down {{ subcontrol-origin:padding; subcontrol-position:center ri
 QDateEdit::down-arrow {{ image:url("{asagi}"); width:14px; height:14px; border:none; background:transparent; }}
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image:url("{asagi}"); width:12px; height:12px; border:none; background:transparent; }}
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image:url("{yukari}"); width:12px; height:12px; border:none; background:transparent; }}
+QWidget#v3KayitAracCubugu QPushButton::menu-indicator, QWidget#v3KayitTarihFiltreleri QPushButton::menu-indicator {{ image:url("{asagi}"); width:12px; height:12px; subcontrol-origin:padding; subcontrol-position:center right; right:9px; }}
 """
 
 
@@ -714,12 +715,19 @@ class TarihAraligi(QtWidgets.QWidget):
         self.hz.setCurrentIndex(-1)
         self.hz.activated.connect(lambda _: self.hizli(self.hz.currentText()))
         self._tarih_alanlari.append(("Hızlı seç", self.hz))
-        tarih_esnemeleri = (125, 90, 90, 115)
-        for col, (ad, widget) in enumerate(self._tarih_alanlari):
+        self.alan.setMinimumWidth(140)
+        self.hz.setMinimumWidth(115)
+        for kt in self.kutu.values():
+            kt.setMinimumWidth(105)
+            kt.setMaximumWidth(125)
+        # Sütunlar: 0 alan | 1 başlangıç | 2 ayraç | 3 bitiş | 4 hızlı seç (kalanı ana pencere ekler)
+        for (ad, widget), col in zip(self._tarih_alanlari, (0, 1, 3, 4)):
             self.duzen.addWidget(etiket_ustu(ad, widget), 0, col)
-            self.duzen.setColumnStretch(col, tarih_esnemeleri[col])
-        for col, agirlik in enumerate((125, 110, 110, 120, 250), start=4):
-            self.duzen.setColumnStretch(col, agirlik)
+        ayrac = QtWidgets.QLabel("–")
+        ayrac.setObjectName("v3TarihAyrac")
+        ayrac.setFixedHeight(32)
+        ayrac.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.duzen.addWidget(etiket_ustu(" ", ayrac), 0, 2)
 
     @property
     def bas(self):
@@ -986,16 +994,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         return a
 
     def _menu_dugme(self, metin, menu, ikon_adi=None):
-        b = QtWidgets.QToolButton()
-        b.setText(metin)
+        b = QtWidgets.QPushButton(metin)   # QPushButton + menü: yanındaki düğmelerle aynı çerçeve/hover görünümü
         if ikon_adi:
             b.setIcon(ikon_ata(ikon_adi))
             b.setProperty("_v11_ikon", ikon_adi)
             b.setIconSize(QtCore.QSize(14, 14))
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        b.setProperty("menuBtn", "1")
         b.setMenu(menu)
-        b.setFixedHeight(34)
+        b.setFixedHeight(30)
         b.setMinimumWidth(84)
         return b
 
@@ -1007,7 +1013,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             b.setIconSize(QtCore.QSize(14, 14))
         if ad:
             b.setObjectName(ad)
-        b.setFixedHeight(34)
+        b.setFixedHeight(30)
         if aktif:
             b.clicked.connect(lambda _=False, f=fonk: f())
         else:
@@ -1218,14 +1224,14 @@ class AnaPencere(QtWidgets.QMainWindow):
         ara_duzen = QtWidgets.QVBoxLayout(self._ara_kutu)
         ara_duzen.setContentsMargins(0, 0, 0, 0)
         ara_duzen.setSpacing(3)
-        ara_etiket = QtWidgets.QLabel("Ara:")
+        ara_etiket = QtWidgets.QLabel("Ara")
         ara_etiket.setObjectName("v3KayitAraEtiket")
         ara_duzen.addWidget(ara_etiket)
         ara_duzen.addWidget(self.ara)
         self._ara_cift = self._ara_kutu   # filtre panelinin ilk öğesi olur (aşağıda)
         ust.addWidget(self._dugme("Yeni", self.yeni, "vurgu", ikon_adi="plus"))
         ust.addWidget(self._dugme("Formda Düzenle", self.duzenle, ikon_adi="pencil"))
-        ust.addWidget(self._dugme("Toplu Güncelle", self.toplu, ikon_adi="layers"))
+        ust.addWidget(self._dugme("Toplu Güncelle", self.toplu, ikon_adi="gear"))
         ust.addWidget(self._dugme("Sil", self.sil, "tehlike", ikon_adi="trash"))
         ust.addWidget(self._dugme("Kararı Aç", lambda: self.ac("karar"), ikon_adi="folder"))
         ust.addWidget(self._dugme("Makbuzu Aç", lambda: self.ac("makbuz"), ikon_adi="receipt"))
@@ -1235,7 +1241,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(ym, "Şimdi yedekle", self.yedek_simdi)
         self._eylem(ym, "Yedek klasörünü seç", self.yedek_klasoru_sec)
         self._eylem(ym, "Yedekten geri yükle", self.yedek_geri_yukle)
-        ust.addWidget(self._menu_dugme("Yedek", ym, "database"))
+        ust.addWidget(self._menu_dugme("Yedek", ym, "refresh"))
 
         vm = QtWidgets.QMenu(self)
         self._eylem(vm, "Son işlemi geri al (Ctrl+Z)", self.geri_al)
@@ -1248,7 +1254,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(vm, "Dosya klasörleri (isteğe bağlı)...", self.klasorler)
         vm.addSeparator()
         self._eylem(vm, "Son silinenler (geri getir)...", self.silinenler_ac)
-        ust.addWidget(self._menu_dugme("Veri", vm, "layers"))
+        veri_dugme = self._menu_dugme("Veri", vm, "layers")   # görseldeki sıraya uymak için Ekran'dan sonra eklenir
 
         rm = QtWidgets.QMenu(self)
         self._eylem(rm, "Görünen liste (yazdır / PDF)", self.rapor_liste)
@@ -1256,7 +1262,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self._eylem(rm, "Görünen listeyi Excel'e aktar (CSV)", self.excel_aktar)
         rm.addSeparator()
         self._eylem(rm, "Rapor başlığı ve imza ayarları...", self.rapor_ayar_ac)
-        ust.addWidget(self._menu_dugme("Rapor", rm, "receipt"))
+        ust.addWidget(self._menu_dugme("Raporlar", rm, "chart"))
 
         em = QtWidgets.QMenu(self)
         tm = em.addMenu("Tema")
@@ -1280,7 +1286,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.sutun_eylem = {}
         for k in ek.TV_COLS[1:]:
             self.sutun_eylem[k] = self._eylem(sm, ek.SUTUN_AD.get(k) or ek.LAB.get(k, k), self.sutun_uygula, kutulu=True)
-        ust.addWidget(self._menu_dugme("Ekran", em, "sun"))
+        ust.addWidget(self._menu_dugme("Ekran", em, "monitor"))
+        ust.addWidget(veri_dugme)
         ust.addStretch(1)
         arac_kap = QtWidgets.QHBoxLayout()
         arac_kap.setContentsMargins(0, 0, 0, 0)
@@ -1296,6 +1303,17 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.filtre_dugme.setCursor(Qt.CursorShape.PointingHandCursor)
         self.filtre_dugme.setToolTip("Filtre panelini aç / kapat (kapalıyken de seçili filtreler çalışmaya devam eder)")
         self.filtre_dugme.toggled.connect(lambda a: self.filtre_panel_degis(a))
+        self._filtre_rozet = QtWidgets.QLabel(self.filtre_dugme)   # aktif filtre sayısı rozeti (yalnızca görünüm)
+        self._filtre_rozet.setObjectName("v3FiltreRozet")
+        self._filtre_rozet.setFixedSize(18, 18)
+        self._filtre_rozet.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._filtre_rozet.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._filtre_rozet.hide()
+
+        def _rozet_konumla(e, fd=self.filtre_dugme):
+            QtWidgets.QPushButton.resizeEvent(fd, e)
+            self._filtre_rozet.move(fd.width() - 24, (fd.height() - 18) // 2)
+        self.filtre_dugme.resizeEvent = _rozet_konumla
         arac_kap.addWidget(self.filtre_dugme, 0, Qt.AlignmentFlag.AlignTop)
         ana_duzen.addLayout(arac_kap)
 
@@ -1303,7 +1321,6 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.filtre_panel = QtWidgets.QFrame()
         self.filtre_panel.setObjectName("v3FiltrePanel")
         self.filtre_panel.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-        self.filtre_panel.setStyleSheet("QFrame#v3FiltrePanel { background: transparent; border: none; }")
         fp = QtWidgets.QVBoxLayout(self.filtre_panel)
         fp.setContentsMargins(14, 12, 14, 10)
         fp.setSpacing(8)
@@ -1335,6 +1352,17 @@ class AnaPencere(QtWidgets.QMainWindow):
         for col, widget in enumerate(self._filtre_kontrolleri):
             f2.addWidget(widget, 0, col)
             f2.setColumnStretch(col, 145 if col == 0 else 100)
+        kapat = QtWidgets.QPushButton()
+        kapat.setObjectName("v3FiltreKapat")
+        kapat.setIcon(ikon_ata("close"))
+        kapat.setProperty("_v11_ikon", "close")
+        kapat.setIconSize(QtCore.QSize(12, 12))
+        kapat.setFixedSize(26, 26)
+        kapat.setFlat(True)
+        kapat.setCursor(Qt.CursorShape.PointingHandCursor)
+        kapat.setToolTip("Filtre panelini kapat")
+        kapat.clicked.connect(lambda _=False: self.filtre_panel_degis(False))
+        f2.addWidget(kapat, 0, 6, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
         temizle_dugme = self._dugme("Filtreleri Temizle", self.fil_temizle, ikon_adi="filter")
         self.eksik = QtWidgets.QCheckBox("Dosyası eksik olanlar (✗)")
         self.eksik.setObjectName("v3EksikDosyaFiltresi")
@@ -1346,7 +1374,6 @@ class AnaPencere(QtWidgets.QMainWindow):
         # Temizle düğmesi ve iki onay kutusu tek grup: alt satıra birlikte geçer, kutu tek başına kalmaz
         # Buton ve işaret kutuları tarih satırına ait; filtre satırında boşluk yaratma.
         self._filtre_temizle = temizle_dugme
-        self._filtre_secimleri = cift(self.eksik, self.parsel_f, bosluk=14)
         fp.addWidget(satir2)
 
         # --- tarih aralığı + gecikme + kayıtlı filtreler
@@ -1366,26 +1393,21 @@ class AnaPencere(QtWidgets.QMainWindow):
         except ValueError:
             self.esik_kutu.setValue(30)
         self.esik_kutu.valueChanged.connect(lambda _: self._esik_zaman.start())
-        # İkinci filtre satırının sağ tarafı da aynı etiket/kutu hizasında.
-        gecik_alani = QtWidgets.QWidget()
-        gecik_duzen = QtWidgets.QHBoxLayout(gecik_alani)
-        gecik_duzen.setContentsMargins(0, 0, 0, 0)
-        gecik_duzen.setSpacing(8)
-        gecik_duzen.addWidget(self.gecik)
-        gecik_duzen.addWidget(etiket_ustu("Eşik (gün)", self.esik_kutu))
-        self.ta.duzen.addWidget(gecik_alani, 0, 4)
+        # Referans görsel düzeni: Eşik | işaret kutuları | Filtreleri Temizle | Parsel Sorgu | Pasif Parseller | Kayıtlı filtreler
+        self.esik_kutu.setFixedWidth(72)
+        self._filtre_secimleri = cift(self.gecik, self.eksik, self.parsel_f, bosluk=14)
+        self._filtre_secimleri.setMinimumHeight(32)
         self.gm = QtWidgets.QMenu(self)
         self.gm.aboutToShow.connect(self.gm_doldur)
-        self.ta.duzen.addWidget(etiket_ustu("Kayıtlı filtreler", self._menu_dugme("Kayıtlı filtreler", self.gm, "filter")), 0, 5)
-        self.ta.duzen.addWidget(etiket_ustu("Parsel sorgulama", self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="search")), 0, 6)
-        self.ta.duzen.addWidget(etiket_ustu("Pasif kayıtlar", self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="layers")), 0, 7)
-        alt_sag = QtWidgets.QWidget()
-        alt_sag_duzen = QtWidgets.QHBoxLayout(alt_sag)
-        alt_sag_duzen.setContentsMargins(0, 0, 0, 0)
-        alt_sag_duzen.setSpacing(10)
-        alt_sag_duzen.addWidget(self._filtre_secimleri)
-        alt_sag_duzen.addWidget(self._filtre_temizle)
-        self.ta.duzen.addWidget(alt_sag, 0, 8)
+        alt_hiza = Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft
+        d = self.ta.duzen
+        d.addWidget(etiket_ustu("Geciken İşler Eşik (gün)", self.esik_kutu), 0, 5, alt_hiza)
+        d.addWidget(self._filtre_secimleri, 0, 6, alt_hiza)
+        d.addWidget(self._filtre_temizle, 0, 7, alt_hiza)
+        d.addWidget(self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="map"), 0, 8, alt_hiza)
+        d.addWidget(self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="gear"), 0, 9, alt_hiza)
+        d.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm, "filter"), 0, 10, alt_hiza)
+        d.setColumnStretch(11, 1)
         fp.addWidget(self.ta)
         self.filtre_panel_degis(ek.ayar("filtre_panel") != "0", animasyon=False, kaydet=False)   # son durum (varsayılan: açık)
 
@@ -1629,6 +1651,10 @@ class AnaPencere(QtWidgets.QMainWindow):
         n = self.filtre_sayisi()
         acik = self.filtre_dugme.isChecked()
         self.filtre_dugme.setText("Filtreler (Açık)" if acik else "Filtreler (Kapalı)" + (f" · {n} aktif" if n else ""))
+        rozet = getattr(self, "_filtre_rozet", None)
+        if rozet is not None:
+            rozet.setText(str(n))
+            rozet.setVisible(n > 0)
 
     def filtre_panel_degis(self, ac, animasyon=True, kaydet=True):
         """Filtre panelini QPropertyAnimation ile açar/kapatır. Paneldeki hiçbir kutunun değeri/sinyali değişmez."""
