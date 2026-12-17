@@ -43,25 +43,25 @@ HDR = {"mahalle": "mahalle", "ada/parsel": "ada_parsel", "işlem": "islem", "enc
 LT = {"mahalle": "Mahalle", "muellif": "Müellif", "islem": "İşlem", "onay": "Onay Durumu"}
 SEED = {
     "mahalle": (
-               "ADA AKARCA AKÇAPINAR ALACAAT ALİSEYDİ ALPAĞUT ARALIK"
-               "ATARİYE ATATÜRK AYAZ AĞAÇLI AŞAĞIBALİ BAHARİYE BEHRAM"
-               "BOSTANDERE BOĞAZKÖY BÜK CAMANDAR DALLICA DEMİRDERE DEMİRELİ"
-               "DERE DERECİK DEREKADI DEVECİKONAĞI DORAK DOĞANALAN DOĞANCI"
-               "DURUMTAY DÖLLÜK ESKİBALÇIK ESKİKIZILELMA FEVZİDEDE FINDICAK GARİPÇETEKKE"
-               "GÜLLER GÜLLÜCE GÜNDOĞDU GÜVEM GÜVEÇDERE HACIAHMET HACIALİ"
-               "HAMİDİYE HAMİDİYE(KÖY) HAMZABEY HİSARALTI İLYASÇILAR İNATLAR İNCEALİPINAR"
-               "IŞIKLAR KABULBABA KADİRÇEŞME KAPAKLIOLUK KARACALAR KARAKÖY KARAORMAN"
-               "KARAOĞLAN KARAPINAR KAVAKLI KAYABAŞI KAZANPINAR KELTAŞ KESTELEK"
-               "KİLLİK KOCAKORU KOSOVA KOŞUBOĞAZI KUMKADI KURŞUNLU KÖMÜRCÜKADI"
-               "KÖREKEM KÖSEHOROZ LALAŞAHİN LÜTFİYE MELİK MURADİYESARNIÇ OCAKLI"
-               "ONAÇ ORHANİYE ORMANKADI ORTA OSMANİYE OVAAZATLI PAŞALAR"
-               "SABRİBEY SARIMUSTAFALAR SELİMİYE SİNCANSARNIÇ SOĞUCAK SOĞUKPINAR SÖĞÜTALAN"
-               "SÜNLÜK TAŞKÖPRÜ TAŞPINAR TEPECİK TIRNOVA UĞURLUPINAR VIRACA"
-               "YALINTAŞ YAMANLI YAVELLİ YAYLAÇAYIR YENİ YENİBALÇIK YENİCE"
-               "YENİKIZILELMA YEŞİLOVA YONCAAĞAÇ YUKARIBALİ YUMURCAKLI ZÜFERBEY ÇAKALLAR"
-               "ÇALTILIBÜK ÇAMLICA ÇARDAKBELEN ÇAVUŞ ÇELTİKÇİ ÇIRPAN ÇİVİLİÇAM"
-               "ÇÖMLEKÇİ ÇÖRDÜK ÖMERALTI ÜÇBEYLİ ŞAPÇI ŞEHRİMAN ŞEREFİYE"
-               "ŞEVKETİYE ŞEYHMÜFTÜ"
+               "ADA AKARCA AKÇAPINAR ALACAAT ALİSEYDİ ALPAĞUT ARALIK "
+               "ATARİYE ATATÜRK AYAZ AĞAÇLI AŞAĞIBALİ BAHARİYE BEHRAM "
+               "BOSTANDERE BOĞAZKÖY BÜK CAMANDAR DALLICA DEMİRDERE DEMİRELİ "
+               "DERE DERECİK DEREKADI DEVECİKONAĞI DORAK DOĞANALAN DOĞANCI "
+               "DURUMTAY DÖLLÜK ESKİBALÇIK ESKİKIZILELMA FEVZİDEDE FINDICAK GARİPÇETEKKE "
+               "GÜLLER GÜLLÜCE GÜNDOĞDU GÜVEM GÜVEÇDERE HACIAHMET HACIALİ "
+               "HAMİDİYE HAMİDİYE(KÖY) HAMZABEY HİSARALTI İLYASÇILAR İNATLAR İNCEALİPINAR "
+               "IŞIKLAR KABULBABA KADİRÇEŞME KAPAKLIOLUK KARACALAR KARAKÖY KARAORMAN "
+               "KARAOĞLAN KARAPINAR KAVAKLI KAYABAŞI KAZANPINAR KELTAŞ KESTELEK "
+               "KİLLİK KOCAKORU KOSOVA KOŞUBOĞAZI KUMKADI KURŞUNLU KÖMÜRCÜKADI "
+               "KÖREKEM KÖSEHOROZ LALAŞAHİN LÜTFİYE MELİK MURADİYESARNIÇ OCAKLI "
+               "ONAÇ ORHANİYE ORMANKADI ORTA OSMANİYE OVAAZATLI PAŞALAR "
+               "SABRİBEY SARIMUSTAFALAR SELİMİYE SİNCANSARNIÇ SOĞUCAK SOĞUKPINAR SÖĞÜTALAN "
+               "SÜNLÜK TAŞKÖPRÜ TAŞPINAR TEPECİK TIRNOVA UĞURLUPINAR VIRACA "
+               "YALINTAŞ YAMANLI YAVELLİ YAYLAÇAYIR YENİ YENİBALÇIK YENİCE "
+               "YENİKIZILELMA YEŞİLOVA YONCAAĞAÇ YUKARIBALİ YUMURCAKLI ZÜFERBEY ÇAKALLAR "
+               "ÇALTILIBÜK ÇAMLICA ÇARDAKBELEN ÇAVUŞ ÇELTİKÇİ ÇIRPAN ÇİVİLİÇAM "
+               "ÇÖMLEKÇİ ÇÖRDÜK ÖMERALTI ÜÇBEYLİ ŞAPÇI ŞEHRİMAN ŞEREFİYE "
+               "ŞEVKETİYE ŞEYHMÜFTÜ "
     ).split(),
     "muellif": ["Hüsamettin", "Serkan Abi", "Serhat", "Adnan Abi", "Doruk Harita", "Proses Harita", "Ufuk Ay",
                 "Ramazan AKILLI", "Sebahattin GÖKÇE", "Hazine", "1611/785 Lihkab", "1607/733 Lihkab",
@@ -146,6 +146,29 @@ def init_db():
                               ("fen_islem", "zincir", "TEXT"), ("fen_islem", "alan", "TEXT"), ("fen_islem", "nitelik", "TEXT")):
         if sutun not in [r[1] for r in q(f"PRAGMA table_info({tablo})")]:  # eski veritabanını bozmadan yükselt
             q(f"ALTER TABLE {tablo} ADD COLUMN {sutun} {tip}")
+    # Önceki sürümde bitişik metin parçaları yanlışlıkla birleştirilmişti.
+    # Yalnızca bu hatanın ürettiği 18 kesin değeri kaldır; diğer/özel mahallelere dokunma.
+    hatali_mahalleler = [
+            "ARALIKATARİYE",
+            "BEHRAMBOSTANDERE",
+            "DEMİRELİDERE",
+            "DOĞANCIDURUMTAY",
+            "GARİPÇETEKKEGÜLLER",
+            "HACIALİHAMİDİYE",
+            "İNCEALİPINARIŞIKLAR",
+            "KARAORMANKARAOĞLAN",
+            "KESTELEKKİLLİK",
+            "KÖMÜRCÜKADIKÖREKEM",
+            "OCAKLIONAÇ",
+            "PAŞALARSABRİBEY",
+            "SÖĞÜTALANSÜNLÜK",
+            "VIRACAYALINTAŞ",
+            "YENİCEYENİKIZILELMA",
+            "ÇAKALLARÇALTILIBÜK",
+            "ÇİVİLİÇAMÇÖMLEKÇİ",
+            "ŞEREFİYEŞEVKETİYE"
+    ]
+    q("DELETE FROM liste WHERE tur='mahalle' AND deger IN (" + ",".join("?" for _ in hatali_mahalleler) + ")", hatali_mahalleler)
     for tur, vals in SEED.items():
         # Mahalle listesi her açılışta güvenli biçimde tamamlanır; mevcut/özel kayıtlar silinmez.
         if tur == "mahalle" or not q("SELECT 1 FROM liste WHERE tur=?", (tur,)):
