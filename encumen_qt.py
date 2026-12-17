@@ -410,6 +410,16 @@ class HucreDelegate(QtWidgets.QStyledItemDelegate):
         return ed
 
     def paint(self, p, option, index):
+        self._paint_hucre(p, option, index)
+        # Fare altındaki satırı hafifçe vurgula: çizimin üstüne çok saydam katman (veri/model değişmez)
+        if index.row() == getattr(self.pencere, "_hover_satir", -1) and not (option.state & QtWidgets.QStyle.StateFlag.State_Selected):
+            c = QtGui.QColor(tema()["VURGU"])
+            c.setAlpha(26)
+            p.save()
+            p.fillRect(option.rect, c)
+            p.restore()
+
+    def _paint_hucre(self, p, option, index):
         k = ek.TV_COLS[index.column()]
         metin = index.data(Qt.ItemDataRole.DisplayRole)
         model = index.model()
@@ -419,11 +429,13 @@ class HucreDelegate(QtWidgets.QStyledItemDelegate):
         # Alternatif tasarımdaki gibi: her satırın en solunda durum rengiyle ince aksan şeridi.
         if index.column() == 0:
             super().paint(p, option, index)
-            if durum_rengi:
+            secili = bool(option.state & QtWidgets.QStyle.StateFlag.State_Selected)
+            if secili or durum_rengi:
                 p.save()
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QtGui.QColor(durum_rengi))
-                p.drawRect(QtCore.QRectF(option.rect.left(), option.rect.top(), 3, option.rect.height()))
+                # Seçili satırda ince parlak mavi gösterge; değilse eskisi gibi durum rengi şeridi
+                p.setBrush(QtGui.QColor("#2F8CFF" if secili else durum_rengi))
+                p.drawRect(QtCore.QRectF(option.rect.left(), option.rect.top(), 4 if secili else 3, option.rect.height()))
                 p.restore()
             return
 
@@ -766,6 +778,9 @@ class ListeFiltreleri:
         return True
 
 
+KART_IKON = {"mavi": "folder", "yesil": "calendar", "kirmizi": "refresh", "turuncu": "receipt", "mor": "layers"}
+
+
 class Kart(QtWidgets.QFrame):
     def __init__(self, baslik, tikla, vurgu="mavi"):
         super().__init__()
@@ -786,6 +801,18 @@ class Kart(QtWidgets.QFrame):
         b.setWordWrap(True)   # dar pencerede kart başlığı alt satıra geçer, kartlar üst üste binmez
         v.addWidget(self.sayi)
         v.addWidget(b)
+        # Sağ üst köşede küçük ikon (yalnızca süs; yerleşimi bozmaması için düzenin dışında konumlanır)
+        self._ikon = QtWidgets.QLabel(self)
+        self._ikon.setObjectName("kartIkon")
+        self._ikon.setFixedSize(34, 34)
+        self._ikon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._ikon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._ikon.setPixmap(v11i.ikon(KART_IKON.get(vurgu, "dashboard"), "#FFFFFF", 20).pixmap(20, 20))
+        v11g.kart_efekti(self)   # yumuşak gölge + hover'da hafif yükselme
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._ikon.move(self.width() - self._ikon.width() - 12, 12)
 
     def mousePressEvent(self, e):
         self._tikla()
@@ -822,6 +849,16 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.setWindowTitle("Mustafakemalpaşa Belediyesi | İmar ve Şehircilik Müdürlüğü")
         self.resize(1420, 780)
         self.setMinimumSize(820, 560)
+        # Windows 11 Mica: yalnızca destekleniyorsa ve ayar kapatılmadıysa (ayar "mica" = 0 ise kapalı). Olmazsa normal zemin.
+        self._mica = False
+        try:
+            if ek.ayar("mica") != "0" and v11g.mica_destekli():
+                self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+                self._mica = v11g.mica_uygula(self, et.tema_koyu_mu(ek.ayar("tema_adi") or "kadastro"))
+                if not self._mica:
+                    self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
+        except Exception:
+            self._mica = False
         self.son = None
         self.siralama = None
         self.gizli = 0
@@ -940,7 +977,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         merkez = QtWidgets.QWidget()
         self.setCentralWidget(merkez)
         ana = QtWidgets.QHBoxLayout(merkez)
-        ana.setContentsMargins(0, 0, 0, 0)
+        ana.setContentsMargins(10, 10, 0, 10)   # sol menü kenarlardan ayrık, yuvarlak panel
         ana.setSpacing(0)
 
         # --- V3 sol gezinme paneli
@@ -948,20 +985,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.v3_sidebar.setObjectName("v3Sidebar")
         self.v3_sidebar.setFixedWidth(238)
         self.v3_sidebar_collapsed = False
-        self.v3_sidebar.setStyleSheet("""
-            QFrame#v3Sidebar { background:#0D2342; border:0; }
-            QLabel#v3Brand { color:#FFFFFF; font-size:15px; font-weight:800; padding:5px 4px 2px; letter-spacing:0.4px; }
-            QLabel#v3BrandSub { color:#B9CBE7; font-size:10px; padding:0 4px 16px 4px; }
-            QLabel#v3Section { color:#829FC9; font-size:9px; font-weight:800; padding:17px 12px 6px 12px; }
-            QPushButton#v3Nav { color:#DCE8FA; background:transparent; border:1px solid transparent;
-                border-radius:9px; text-align:left; padding:12px 14px; font-size:11px; font-weight:650; }
-            QPushButton#v3Nav:hover { background:#18385F; border-color:#284B78; }
-            QPushButton#v3Nav:checked { color:#FFFFFF; background:#1769D2; border-color:#4389E5; }
-            QLabel#v3Footer { color:#91A9CB; font-size:10px; padding:12px; }
-            QPushButton#v3Backup { color:#FFFFFF; background:#18385F; border:1px solid #365782;
-                border-radius:9px; text-align:left; padding:10px 14px; font-size:11px; font-weight:700; }
-            QPushButton#v3Backup:hover { background:#245080; border-color:#6C91C2; }
-        """)
+        self.v3_sidebar.setStyleSheet(self._v3_sidebar_qss())
         sol = QtWidgets.QVBoxLayout(self.v3_sidebar)
         sol.setContentsMargins(12, 14, 12, 14)
         sol.setSpacing(5)
@@ -994,7 +1018,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.v3_sidebar_sections.append(bolum)
         self.v3_nav_buttons = []
         def v3_nav(metin, hedef, ikon=""):
-            b = QtWidgets.QPushButton((ikon + "  " if ikon else "") + metin)
+            b = v11g.NavDugme((ikon + "  " if ikon else "") + metin)   # seçiliyken solunda mavi gösterge çizer
             b.setObjectName("v3Nav")
             b.setCheckable(True)
             b.setProperty("v3FullText", (ikon + "  " if ikon else "") + metin)
@@ -1028,7 +1052,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         yedek.setCursor(Qt.CursorShape.PointingHandCursor)
         yedek.clicked.connect(self.yedek_simdi)
         sol.addWidget(yedek)
-        alt_yazi = QtWidgets.QLabel("Şehrimiz için\\nDaha düzenli bir gelecek")
+        alt_yazi = QtWidgets.QLabel("Şehrimiz için\nDaha düzenli bir gelecek")
         alt_yazi.setObjectName("v3Footer")
         alt_yazi.setWordWrap(True)
         sol.addWidget(alt_yazi)
@@ -1037,6 +1061,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         ana.addWidget(self.v3_sidebar)
 
         sag = QtWidgets.QWidget()
+        sag.setObjectName("v3Sag")
+        self.v3_sag = sag
         sag_ana = QtWidgets.QVBoxLayout(sag)
         sag_ana.setContentsMargins(0, 0, 0, 0)
         sag_ana.setSpacing(0)
@@ -1097,6 +1123,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.anasayfa.kolon_baslik = kolon_baslik
         self.nb.currentChanged.connect(self._sekme_degisti)
         self.nb.currentChanged.connect(self._v3_nav_guncelle)
+        self.nb.currentChanged.connect(self._sayfa_gecis)
 
         ana_duzen = QtWidgets.QVBoxLayout(kap)
         ana_duzen.setContentsMargins(12, 8, 12, 8)
@@ -1119,7 +1146,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         # --- özet kartları
         kr = QtWidgets.QHBoxLayout()
         self.kartlar = {}
-        kr.setSpacing(8)
+        kr.setSpacing(14)   # kartlar birbirinden ayrı dursun
         for anahtar, baslik, vurgu in (("acik", "Açık işler", "mavi"), ("encumen", "Bu ay encümen", "yesil"),
                                        ("gecik", "Geciken işler", "kirmizi"), ("harc", "Bu ay tahsil edilen harç", "turuncu"),
                                        ("parsel", "Pasif parsel — onay bekliyor", "mor")):
@@ -1142,7 +1169,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.ara_ikon_eylem = self.ara.addAction(ikon_ata("search", boyut=16), QtWidgets.QLineEdit.ActionPosition.LeadingPosition)
         self.ara.setPlaceholderText("Kayıtlarda ara...")
         self.ara.textChanged.connect(lambda _: self.load_gecikmeli())
-        ust.addWidget(cift(QtWidgets.QLabel("Ara:"), self.ara))
+        self._ara_cift = cift(QtWidgets.QLabel("Ara:"), self.ara)   # filtre panelinin ilk öğesi olur (aşağıda)
         ust.addWidget(self._dugme("Yeni", self.yeni, "vurgu", ikon_adi="plus"))
         ust.addWidget(self._dugme("Formda Düzenle", self.duzenle, ikon_adi="pencil"))
         ust.addWidget(self._dugme("Toplu Güncelle", self.toplu, ikon_adi="layers"))
@@ -1202,7 +1229,30 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.sutun_eylem[k] = self._eylem(sm, ek.SUTUN_AD.get(k) or ek.LAB.get(k, k), self.sutun_uygula, kutulu=True)
         ust.addWidget(self._menu_dugme("Ekran", em, "sun"))
         ust.addStretch(1)
-        ana_duzen.addWidget(satir1)
+        arac_kap = QtWidgets.QHBoxLayout()
+        arac_kap.setContentsMargins(0, 0, 0, 0)
+        arac_kap.setSpacing(10)
+        arac_kap.addWidget(satir1, 1)
+        self.filtre_dugme = QtWidgets.QPushButton("Filtreler")
+        self.filtre_dugme.setObjectName("v3FiltreDugme")
+        self.filtre_dugme.setCheckable(True)
+        self.filtre_dugme.setChecked(True)
+        self.filtre_dugme.setIcon(ikon_ata("filter"))
+        self.filtre_dugme.setProperty("_v11_ikon", "filter")
+        self.filtre_dugme.setIconSize(QtCore.QSize(14, 14))
+        self.filtre_dugme.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.filtre_dugme.setToolTip("Filtre panelini aç / kapat (kapalıyken de seçili filtreler çalışmaya devam eder)")
+        self.filtre_dugme.toggled.connect(lambda a: self.filtre_panel_degis(a))
+        arac_kap.addWidget(self.filtre_dugme, 0, Qt.AlignmentFlag.AlignTop)
+        ana_duzen.addLayout(arac_kap)
+
+        # --- açılır-kapanır filtre paneli (görünüm + liste filtreleri + tarih aralığı aynı panelde)
+        self.filtre_panel = QtWidgets.QFrame()
+        self.filtre_panel.setObjectName("v3FiltrePanel")
+        fp = QtWidgets.QVBoxLayout(self.filtre_panel)
+        fp.setContentsMargins(14, 12, 14, 10)
+        fp.setSpacing(8)
+        ana_duzen.addWidget(self.filtre_panel)
 
         # --- görünüm + liste filtreleri
         satir2 = QtWidgets.QWidget()
@@ -1210,6 +1260,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         f2 = AkisDuzeni(satir2, bosluk=8)
         f2.setObjectName("v3KayitFiltreCubugu")
         self._filtre_akisi = f2
+        f2.addWidget(self._ara_cift)
         self.gorunum = QtWidgets.QComboBox()
         self.gorunum.setObjectName("v3KayitGorunum")
         self.gorunum.setMinimumHeight(30)
@@ -1229,7 +1280,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         # Temizle düğmesi ve iki onay kutusu tek grup: alt satıra birlikte geçer, kutu tek başına kalmaz
         f2.addWidget(cift(temizle_dugme, self.eksik, self.parsel_f, bosluk=14))
         f2.addStretch(1)
-        ana_duzen.addWidget(satir2)
+        fp.addWidget(satir2)
 
         # --- tarih aralığı + gecikme + kayıtlı filtreler
         self.ta = TarihAraligi(self.degis)
@@ -1254,7 +1305,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.ta.duzen.addWidget(self._menu_dugme("Kayıtlı filtreler", self.gm, "filter"))
         self.ta.duzen.addWidget(self._dugme("Parsel Sorgu", self.parsel_sorgu_ac, ikon_adi="search"))
         self.ta.duzen.addWidget(self._dugme("Pasif Parseller", self.pasif_liste_ac, ikon_adi="layers"))
-        ana_duzen.addWidget(self.ta)
+        fp.addWidget(self.ta)
+        self.filtre_panel_degis(ek.ayar("filtre_panel") != "0", animasyon=False, kaydet=False)   # son durum (varsayılan: açık)
 
         # --- tablo + detay paneli
         self.model = KayitModel(self)
@@ -1289,6 +1341,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tablo.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tablo.customContextMenuRequested.connect(self.sag)
         self.tablo.viewport().installEventFilter(self)
+        self.tablo.viewport().setMouseTracking(True)
+        self._hover_satir = -1
 
         self.menu = QtWidgets.QMenu(self)
         self.menu.setObjectName("v3KayitSagTikMenusu")
@@ -1359,13 +1413,60 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.tablo_yazi_uygula()
         self._v3_nav_guncelle(self.nb.currentIndex())
 
+    def _v3_sidebar_qss(self):
+        """Sol menü stili. Mica açıkken zemin yarı saydam olur (arkadaki Mica sızar); değilse düz koyu lacivert."""
+        zemin = "rgba(13,35,66,205)" if getattr(self, "_mica", False) else "#0D2342"
+        return """
+            QFrame#v3Sidebar { background:%s; border:0; border-radius:14px; }
+            QLabel#v3Brand { color:#FFFFFF; font-size:15px; font-weight:800; padding:5px 4px 2px; letter-spacing:0.4px; background:transparent; }
+            QLabel#v3BrandSub { color:#B9CBE7; font-size:10px; padding:0 4px 16px 4px; background:transparent; }
+            QLabel#v3Section { color:#829FC9; font-size:9px; font-weight:800; padding:17px 12px 6px 12px; background:transparent; }
+            QPushButton#v3Nav { color:#DCE8FA; background:transparent; border:1px solid transparent;
+                border-radius:9px; text-align:left; padding:12px 14px; font-size:11px; font-weight:650; }
+            QPushButton#v3Nav:hover { background:rgba(255,255,255,20); border-color:rgba(255,255,255,26); }
+            QPushButton#v3Nav:checked { color:#FFFFFF; background:rgba(59,158,255,46); border-color:rgba(59,158,255,70); font-weight:800; }
+            QLabel#v3Footer { color:#91A9CB; font-size:10px; padding:12px; background:transparent; }
+            QPushButton#v3Backup { color:#FFFFFF; background:rgba(255,255,255,24); border:1px solid rgba(255,255,255,38);
+                border-radius:9px; text-align:left; padding:10px 14px; font-size:11px; font-weight:700; }
+            QPushButton#v3Backup:hover { background:rgba(255,255,255,46); border-color:rgba(255,255,255,80); }
+        """ % zemin
+
     def _v3_sidebar_toggle(self):
         self.v3_sidebar_collapsed = not self.v3_sidebar_collapsed
         self._v3_sidebar_uygula()
 
     def _v3_sidebar_uygula(self):
+        """Menüyü animasyonla (QPropertyAnimation, OutCubic) daraltır/genişletir. Metinler daralırken animasyon sonunda,
+        genişlerken başında değişir; böylece yazılar animasyon sırasında sıkışıp bozuk görünmez."""
         dar = self.v3_sidebar_collapsed
-        self.v3_sidebar.setFixedWidth(76 if dar else 238)
+        sb = self.v3_sidebar
+        hedef = 76 if dar else 238
+        eski = getattr(self, "_v3_sb_anim", None)
+        if eski is not None:
+            eski.stop()
+        if not self.isVisible():   # pencere henüz görünmüyorsa animasyonsuz uygula
+            sb.setFixedWidth(hedef)
+            self._v3_sidebar_icerik(dar)
+            return
+        if not dar:
+            self._v3_sidebar_icerik(False)
+        grup = QtCore.QParallelAnimationGroup(self)
+        for ozellik in (b"minimumWidth", b"maximumWidth"):
+            an = QtCore.QPropertyAnimation(sb, ozellik, grup)
+            an.setDuration(240)
+            an.setStartValue(sb.width())
+            an.setEndValue(hedef)
+            an.setEasingCurve(QtCore.QEasingCurve.Type.OutCubic)
+            grup.addAnimation(an)
+        def bitti():
+            sb.setFixedWidth(hedef)
+            if dar:
+                self._v3_sidebar_icerik(True)
+        grup.finished.connect(bitti)
+        self._v3_sb_anim = grup
+        grup.start()
+
+    def _v3_sidebar_icerik(self, dar):
         self.v3_sidebar.layout().setContentsMargins(8 if dar else 12, 14, 8 if dar else 12, 14)
         self.v3_sidebar_toggle.setText("☰" if dar else "☰  Menüyü daralt")
         self.v3_sidebar_toggle.setToolTip("Menüyü genişlet" if dar else "Menüyü daralt")
@@ -1412,7 +1513,7 @@ class AnaPencere(QtWidgets.QMainWindow):
             s.setContext(baglam)
             s.activated.connect(fonk)
             return s
-        ks("Ctrl+F", lambda: (self.nb.setCurrentIndex(0), self.ara.setFocus(), self.ara.selectAll()))
+        ks("Ctrl+F", lambda: (self.nb.setCurrentIndex(0), self.filtre_panel_degis(True), self.ara.setFocus(), self.ara.selectAll()))
         ks("Ctrl+Z", self.geri_al)
         ks("Ctrl+N", self.yeni)
         ks("F5", lambda: (ek.dosya_cache_temizle(), self.load()))
@@ -1426,11 +1527,78 @@ class AnaPencere(QtWidgets.QMainWindow):
         ks("Ctrl+C", self.kopyala, Qt.ShortcutContext.WidgetShortcut, self.tablo)
 
     def eventFilter(self, nesne, olay):
+        if nesne is self.tablo.viewport() and olay.type() in (QtCore.QEvent.Type.MouseMove, QtCore.QEvent.Type.Leave):
+            self._hover_ata(self.tablo.indexAt(olay.position().toPoint()).row() if olay.type() == QtCore.QEvent.Type.MouseMove else -1)
         if nesne is self.tablo.viewport() and olay.type() == QtCore.QEvent.Type.Wheel:
             if olay.modifiers() & Qt.KeyboardModifier.ControlModifier:
                 self.yazi_boyut(1 if olay.angleDelta().y() > 0 else -1)
                 return True
         return super().eventFilter(nesne, olay)
+
+    def filtre_sayisi(self):
+        """Seçili (etkin) filtre sayısı; yalnızca widget durumlarını okur, filtre mantığı uygun()/load() içinde aynen durur."""
+        n = 1 if self.ara.text().strip() else 0
+        n += 1 if self.gorunum.currentIndex() > 0 else 0
+        n += sum(1 for k in self.lf.cb if self.lf.aktif(k))
+        n += 1 if (self.ta.bas or self.ta.bit) else 0
+        n += sum(1 for c in (self.eksik, self.parsel_f, self.gecik) if c.isChecked())
+        return n
+
+    def filtre_dugme_yaz(self):
+        n = self.filtre_sayisi()
+        acik = self.filtre_dugme.isChecked()
+        self.filtre_dugme.setText("Filtreler (Açık)" if acik else "Filtreler (Kapalı)" + (f" · {n} aktif" if n else ""))
+
+    def filtre_panel_degis(self, ac, animasyon=True, kaydet=True):
+        """Filtre panelini QPropertyAnimation ile açar/kapatır. Paneldeki hiçbir kutunun değeri/sinyali değişmez."""
+        panel = self.filtre_panel
+        self.filtre_dugme.blockSignals(True)
+        self.filtre_dugme.setChecked(bool(ac))
+        self.filtre_dugme.blockSignals(False)
+        self.filtre_dugme_yaz()
+        if kaydet:
+            ayar_yaz("filtre_panel", "1" if ac else "0")
+        eski = getattr(self, "_filtre_anim", None)
+        if eski is not None:
+            eski.stop()
+        SINIRSIZ = 16777215
+        if not animasyon or not self.isVisible():
+            panel.setMaximumHeight(SINIRSIZ)
+            panel.setVisible(bool(ac))
+            return
+        genislik = panel.width() if panel.width() > 100 else max(300, self.width() - 280)
+        tam = max(panel.layout().totalHeightForWidth(genislik), panel.sizeHint().height())
+        an = QtCore.QPropertyAnimation(panel, b"maximumHeight", self)
+        an.setDuration(220)
+        an.setEasingCurve(QtCore.QEasingCurve.Type.OutCubic)
+        if ac:
+            panel.setMaximumHeight(max(panel.height(), 0) if panel.isVisible() else 0)
+            panel.setVisible(True)
+            an.setStartValue(panel.maximumHeight())
+            an.setEndValue(tam)
+            an.finished.connect(lambda: panel.setMaximumHeight(SINIRSIZ))   # açılınca sınır kalkar: dar ekranda satır sarması çalışır
+        else:
+            an.setStartValue(panel.height())
+            an.setEndValue(0)
+            def kapandi():
+                panel.setVisible(False)
+                panel.setMaximumHeight(SINIRSIZ)
+            an.finished.connect(kapandi)
+        self._filtre_anim = an
+        an.start()
+
+    def _hover_ata(self, satir):
+        """Fare altındaki satırı kaydeder ve yalnızca eski/yeni satır alanını yeniden çizdirir."""
+        if satir == getattr(self, "_hover_satir", -1):
+            return
+        eski, self._hover_satir = getattr(self, "_hover_satir", -1), satir
+        vp = self.tablo.viewport()
+        for r in (eski, satir):
+            if r >= 0:
+                ix = self.model.index(r, 0)
+                if ix.isValid():
+                    g = self.tablo.visualRect(ix)
+                    vp.update(QtCore.QRect(0, g.top(), vp.width(), g.height()))
 
     def resizeEvent(self, olay):
         super().resizeEvent(olay)
@@ -1455,6 +1623,12 @@ class AnaPencere(QtWidgets.QMainWindow):
         self.ara.setText(self.genel_ara.text())
         self.ara.setFocus()
 
+    def _sayfa_gecis(self, i):
+        """Sayfa değişince hafif belirme animasyonu (pencere görünürken); sayfa açma/navigasyon mantığı değişmez."""
+        w = self.nb.widget(i)
+        if w is not None and self.isVisible():
+            v11g.solma_gecisi(w)
+
     def _sekme_degisti(self, i):
         if i == 1:
             self.grafikler.ciz_hepsi()
@@ -1471,6 +1645,11 @@ class AnaPencere(QtWidgets.QMainWindow):
         app.setStyleSheet(qss_yap(t, genis))
         self._v11_genis_mod = genis
         v11g.font_ata(app)
+        if getattr(self, "_mica", False):   # Mica açıkken sağ alan yarı saydam: arkadaki Mica hafifçe görünür, kartlar/tablolar opak kalır
+            c = QtGui.QColor(t["BG"])
+            self.v3_sag.setStyleSheet(f"QWidget#v3Sag {{ background: rgba({c.red()},{c.green()},{c.blue()},200); }}")
+            self.v3_sidebar.setStyleSheet(self._v3_sidebar_qss())
+            v11g.mica_koyu(self, ek.KOYU)
         # Tema değişince mevcut ikonları da yeni metin rengine göre yeniden çiz.
         for w in self.findChildren(QtWidgets.QAbstractButton):
             anahtar = w.property("_v11_ikon")
@@ -1518,7 +1697,7 @@ class AnaPencere(QtWidgets.QMainWindow):
         n = max(9.5, float(ek.TABLO_PUNTO))
         self.tablo.setFont(et.font_yap(n))
         self.tablo.horizontalHeader().setFont(et.font_yap(max(9.0, round(n * 0.92, 1)), kalin=True, aralik=0.2))
-        self.tablo.verticalHeader().setDefaultSectionSize(max(30, round(n * 3.15)))
+        self.tablo.verticalHeader().setDefaultSectionSize(max(37, round(n * 3.9)))   # ferah satır yüksekliği
         self.tablo.horizontalHeader().setMinimumHeight(38)
         self.tablo.horizontalHeader().setDefaultSectionSize(112)
 
@@ -1892,6 +2071,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         )
 
     def durum_guncelle(self):
+        if hasattr(self, "filtre_dugme"):
+            self.filtre_dugme_yaz()
         toplam = sum(ek.para(d["alinan_ucret"]) for _, d in self.model.rows)
         gz = f"    ·  {self.gizli} arşiv iş gizli (Görünüm: Tümü ile görürsünüz)" if self.gizli else ""
         gc = f"    ·  ⚠ {self.gecik_say} geciken iş" if self.gecik_say else ""
