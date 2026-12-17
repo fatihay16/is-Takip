@@ -270,6 +270,20 @@ def arsiv_mi(onay):
     return tr_lower((onay or "").strip()).startswith(("tescillendi", "askıda", "iptal"))
 
 
+def harc_tahsil_edildi_mi(onay):
+    """Harç toplamlarına yalnızca Ödeme Alındı ve sonraki aşamalardaki işleri dahil eder."""
+    durum = tr_lower((onay or "").strip())
+    return durum in {
+        tr_lower("Ödeme Alındı"),
+        tr_lower("Encümene Girdi"),
+        tr_lower("Encümene Yazıldı"),
+        tr_lower("Tescilde Bekliyor"),
+        tr_lower("Tescillendi"),
+        tr_lower("Askıda Kaldı"),
+        tr_lower("İptal"),
+    }
+
+
 def tescil_takibi_disinda_mi(onay):
     """Tescilde bekliyor, tescillendi, askıda veya iptal durumlarını dışarıda bırakır."""
     durum = tr_lower((onay or "").strip())
@@ -2038,7 +2052,7 @@ def aylik_seri(satirlar, donem, bugun):
         if t and (t.year, t.month) in idx:
             isl[idx[(t.year, t.month)]] += 1
         t = tarih_oku(d["makbuz_tarihi"])
-        if t and (t.year, t.month) in idx:
+        if harc_tahsil_edildi_mi(d.get("onay")) and t and (t.year, t.month) in idx:
             harc[idx[(t.year, t.month)]] += para(d["alinan_ucret"])
     return aylar, isl, harc
 
