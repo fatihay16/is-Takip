@@ -2697,15 +2697,13 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.load()
 
     def parsel_onay_kaldir(self, ids):
-        """Pasif parseli onaylayınca eski davranışı korur; Yola terk alan azalmasında yalnız uyarıyı kaldırır."""
+        """Onaylanan pasif parsel veya Yola terk alan azalması kaydındaki işi Tescillendi yapar."""
         n = 0
         for i in ids:
             if (self.pk.get(i) or {}).get("onay"):
-                p = self.pk.get(i) or {}
                 ek.q("UPDATE parsel_kontrol SET onay_bekliyor=0 WHERE work_id=?", (i,))
-                if not p.get("alan_azaldi"):
-                    ek.q("UPDATE kayit SET onay='Tescillendi', durum_tarihi=? WHERE id=?",
-                         (ek.bugun_str(), i))
+                ek.q("UPDATE kayit SET onay='Tescillendi', durum_tarihi=? WHERE id=?",
+                     (ek.bugun_str(), i))
                 n += 1
         self.load()
         return n
