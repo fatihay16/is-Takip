@@ -635,8 +635,26 @@ class TarihKutu(QtWidgets.QLineEdit):
 
     def __init__(self):
         super().__init__()
+        self.setObjectName("v3TarihKutu")
         self.setReadOnly(True)
-        self.setFixedWidth(100)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setPlaceholderText("__.__.____")
+        self.setFixedWidth(112)
+
+    def paintEvent(self, e):
+        # Tarihi gün / ay / yıl olarak üç ayrı bölümde göster; aradaki ince çizgiler
+        # yalnızca görseldir, text() değeri gg.aa.yyyy biçiminde aynen korunur.
+        super().paintEvent(e)
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        renk = QtGui.QColor(tema()["KENAR"])
+        if self.hasFocus():
+            renk = QtGui.QColor(tema()["VURGU"])
+        p.setPen(QtGui.QPen(renk, 1))
+        r = self.rect()
+        for x in (43, 66):
+            p.drawLine(x, r.top() + 8, x, r.bottom() - 8)
+        p.end()
 
     def mousePressEvent(self, e):
         super().mousePressEvent(e)
