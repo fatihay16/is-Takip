@@ -760,7 +760,8 @@ class ListeFiltreleri:
             cb = AramaliCombo(degis)
             cb.addItem("(Tümü)")
             cb.setEditText("(Tümü)")
-            duzen.addWidget(etiket_ustu(ad, cb))
+            if duzen is not None:
+                duzen.addWidget(etiket_ustu(ad, cb))
             self.cb[k] = cb
 
     def yenile(self):
