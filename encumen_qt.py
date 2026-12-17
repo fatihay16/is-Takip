@@ -2273,20 +2273,25 @@ class AnaPencere(QtWidgets.QMainWindow):
             self.son = (self.model.rows[index.row()][0], ek.TV_COLS[index.column()])
 
     def durum_hizli_secim(self, index):
-        """Onay Durumu hücresine tek tıklamayla renkli durum seçimi aç."""
-        if not index.isValid() or ek.TV_COLS[index.column()] != "onay":
+        """Mahalle, İşlem, Müellif ve Onay hücrelerine tek tıklamayla güncel seçim listesini aç."""
+        if not index.isValid():
+            return
+        alan = ek.TV_COLS[index.column()]
+        tur = ek.LISTE_ALAN.get(alan)
+        if not tur:
             return
         iid = self.model.rows[index.row()][0]
         menu = QtWidgets.QMenu(self)
-        # Sabit renk sözlüğü yerine kullanıcının Seçim Listeleri > Onay Durumu
-        # listesini ve kayıtlı özel sırasını kullan.
-        for durum in ek.liste("onay"):
-            eylem = menu.addAction(durum)
-            eylem.setData(durum)
-            eylem.setIcon(self._durum_ikonu(ek.DURUM_UI.get(durum, "#808080")))
+        # Seçenekler her tıklamada veritabanından okunur; Seçim Listeleri'ndeki
+        # ekleme, silme ve sıralama değişiklikleri anında burada da geçerli olur.
+        for deger in ek.liste(tur):
+            eylem = menu.addAction(deger)
+            eylem.setData(deger)
+            if alan == "onay":
+                eylem.setIcon(self._durum_ikonu(ek.DURUM_UI.get(deger, "#808080")))
         secilen = menu.exec(self.tablo.viewport().mapToGlobal(self.tablo.visualRect(index).bottomLeft()))
         if secilen is not None:
-            self.kaydet(iid, "onay", secilen.data())
+            self.kaydet(iid, alan, secilen.data())
 
     @staticmethod
     def _durum_ikonu(renk):
@@ -2315,8 +2320,8 @@ class AnaPencere(QtWidgets.QMainWindow):
         iid, k = self.model.rows[index.row()][0], ek.TV_COLS[index.column()]
         self.son = (iid, k)
         self.tablo.selectRow(index.row())
-        if k == "onay":
-            return  # Durum tek tıklamayla açılan menüden değiştirilir.
+        if k in ek.LISTE_ALAN:
+            return  # Liste alanları tek tıklamayla açılan seçim menüsünden değiştirilir.
         if k in ("karar_no", "karar_ok"):
             self.ac("karar")
         elif k in ("makbuz_no", "makbuz_ok"):
