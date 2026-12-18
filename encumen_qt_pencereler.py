@@ -749,10 +749,13 @@ class PasifListe(QtWidgets.QDialog):
         self.tv.setRowCount(0)
         self.kayitlar = {}
         for _, wid, p, mh, ap, jonay, yeni_metin in satirlar:
-            eski = ek.parselleri_coz(ap)
-            for x in ek.parselleri_coz(p["parsel_no"]):
-                if x not in eski:
-                    eski.append(x)
+            if p.get("manuel_duzeltme"):
+                eski = list(p.get("_manuel_eski", []))
+            else:
+                eski = ek.parselleri_coz(ap)
+                for x in ek.parselleri_coz(p["parsel_no"]):
+                    if x not in eski:
+                        eski.append(x)
             eski_alan = p.get("alan_eski") or ""
             yeni_alan = p.get("alan_yeni") or ""
             fark = ""
@@ -774,7 +777,7 @@ class PasifListe(QtWidgets.QDialog):
                                   "alan": p["alan"], "alan_eski": eski_alan, "alan_yeni": yeni_alan, "alan_azaldi": alan_azaldi,
                                   "alan_farki": fark, "nitelik": p["nitelik"], "eski": eski, "yeni": ek.parselleri_coz(yeni_metin),
                                   "parsel_no": p["parsel_no"], "zincir": p["zincir"], "durum": "Alan Azaldı" if alan_azaldi else "Pasif", "kaynak": "TKGM",
-                                  "work_id": wid}
+                                  "manuel_duzeltme": bool(p.get("manuel_duzeltme")), "work_id": wid}
             vals = ["⚠ Bekliyor" if p["onay"] else "Onaylandı", mh or "(iş silinmiş)", ek.no_etiket(p["parsel_no"]), p["alan"] or "–",
                     eski_alan or "–", yeni_alan or "–", fark or "–", p["nitelik"] or "–", yeni_metin.replace("; ", ", ") or "–",
                     f"{p['islem_turu']} {p['islem_tarihi']}".strip() or "–", f"#{wid}", jonay or "–",

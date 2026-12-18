@@ -332,8 +332,8 @@ PARSEL_KONTROL_DDL = """CREATE TABLE IF NOT EXISTS parsel_kontrol (
     alan_eski TEXT, alan_yeni TEXT, alan_azaldi INTEGER DEFAULT 0)"""
 
 
-def parsel_kontrol_oku():
-    """{iş_id: sonuç} — Parsel Sorgu'nun bu işe yazdığı en son TKGM sonucu (zincir dahil)."""
+def parsel_kontrol_oku(manuel_yansit=True):
+    """{iş_id: sonuç}. TKGM ham kaydı korunur; elle düzeltilmiş Fen kaydı yalnızca görüntüleme verisine yansıtılır."""
     try:
         satirlar = q("SELECT work_id, durum, islem_turu, islem_tarihi, yeni_parseller, nihai_aktifler, aciklama, alan, nitelik, "
                      "parsel_no, tkgm_mahalle, son_kontrol, onay_bekliyor, zincir, alan_eski, alan_yeni, alan_azaldi FROM parsel_kontrol")
@@ -341,7 +341,44 @@ def parsel_kontrol_oku():
         return {}
     kol = ("durum", "islem_turu", "islem_tarihi", "yeni", "nihai", "aciklama", "alan", "nitelik", "parsel_no", "tkgm_mahalle",
            "son_kontrol", "onay", "zincir", "alan_eski", "alan_yeni", "alan_azaldi")
-    return {r[0]: dict(zip(kol, [x if x is not None else "" for x in r[1:]])) for r in satirlar}
+    sonuc = {r[0]: dict(zip(kol, [x if x is not None else "" for x in r[1:]])) for r in satirlar}
+    if not manuel_yansit or not sonuc:
+        return sonuc
+
+    # kilit=1 yalnızca Fen Klasörü'nde elle düzenilmiş TKGM kayıtlarında kullanılır.
+    # En son elle düzenlenen kayıt esas alınır; TKGM'nin ham tablolarına yazılmaz.
+    try:
+        duzeltmeler = q(
+            "SELECT id, work_id, islem_turu, islem_tarihi, aciklama "
+            "FROM fen_islem WHERE kaynak='TKGM' AND COALESCE(kilit,0)=1 AND work_id IS NOT NULL ORDER BY id"
+        )
+    except sqlite3.Error:
+        return sonuc
+
+    for fen_id, work_id, tur, tarih, aciklama in duzeltmeler:
+        p = sonuc.get(work_id)
+        if p is None:
+            continue
+        try:
+            parseller = q("SELECT ada, parsel, rol FROM fen_parsel WHERE islem_id=? ORDER BY rowid", (fen_id,))
+        except sqlite3.Error:
+            continue
+        eski = [(str(a or ""), str(pr or "")) for a, pr, rol in parseller if rol == "eski"]
+        yeni = [(str(a or ""), str(pr or "")) for a, pr, rol in parseller if rol == "yeni"]
+        p["_tkgm_orijinal"] = {k: p.get(k) for k in
+                               ("islem_turu", "islem_tarihi", "aciklama", "parsel_no", "yeni", "nihai", "zincir")}
+        p["_manuel_eski"] = eski
+        p["_manuel_yeni"] = yeni
+        p["manuel_duzeltme"] = True
+        # parsel_no ham TKGM sorgu kökü olarak korunur; düzeltilmiş eski liste _manuel_eski'de tutulur.
+        p["yeni"] = "; ".join(parsel_etiket(a, pr) for a, pr in yeni)
+        p["nihai"] = p["yeni"]
+        p["islem_turu"] = tur or p.get("islem_turu", "")
+        p["islem_tarihi"] = tarih or p.get("islem_tarihi", "")
+        p["aciklama"] = aciklama or p.get("aciklama", "")
+        # Eski TKGM zinciri kullanılmasın; grafikler düzeltilmiş eski/yeni listelerinden kurulsun.
+        p["zincir"] = ""
+    return sonuc
 
 
 def parsel_gosterim(p):
@@ -469,7 +506,8 @@ def fen_senkronla():
     """TKGM'den gelen PASİF sonuçları Fen Klasörü'ne işler: eski = iş kaydındaki tüm parseller, yeni = TKGM'deki aktif parseller;
     alan, nitelik ve hareket zinciri de saklanır. Değişmeyen kayıtlar yeniden yazılmaz. Elle eklenen ve elle DÜZENLENEN (kilitli)
     kayıtlara dokunulmaz."""
-    pk = parsel_kontrol_oku()
+    # Otomatik senkronizasyon daima ham TKGM sonucunu kullanır; elle düzeltmelerin üzerine yazmaz.
+    pk = parsel_kontrol_oku(manuel_yansit=False)
     isler = {i: (mh, ap) for i, mh, ap in q("SELECT id, mahalle, ada_parsel FROM kayit")}
     mevcut = {w: (iid, imza, kilit or 0) for iid, w, imza, kilit in q("SELECT id, work_id, imza, kilit FROM fen_islem WHERE kaynak='TKGM'")}
     n = 0
@@ -538,8 +576,10 @@ def fen_ara_sorgu(mahalle, ada, parsel):
         if mahalle and tr_lower(mahalle) not in tr_lower(i[1] or ""):
             continue
         satirlar = q("SELECT ada, parsel, rol FROM fen_parsel WHERE islem_id=? ORDER BY rowid", (iid,))
+        manuel = bool(i[7]) and i[4] == "TKGM"
         out.append({"id": i[0], "mahalle": i[1] or "", "tur": i[2] or "", "tarih": i[3] or "", "kaynak": i[4] or "",
-                    "work_id": i[5], "aciklama": i[6] or "", "kilit": i[7] or 0, "zincir": i[8] or "", "alan": i[9] or "",
+                    "work_id": i[5], "aciklama": i[6] or "", "kilit": i[7] or 0,
+                    "manuel_duzeltme": manuel, "zincir": "" if manuel else (i[8] or ""), "alan": i[9] or "",
                     "nitelik": i[10] or "", "rol": rol,
                     "eski": [(a, p) for a, p, r in satirlar if r == "eski"], "yeni": [(a, p) for a, p, r in satirlar if r == "yeni"],
                     "ara": [(a, p) for a, p, r in satirlar if r == "ara"]})
