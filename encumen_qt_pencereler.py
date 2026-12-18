@@ -750,7 +750,7 @@ class PasifListe(QtWidgets.QDialog):
         self.kayitlar = {}
         for _, wid, p, mh, ap, jonay, yeni_metin in satirlar:
             if p.get("manuel_duzeltme"):
-                eski = list(p.get("_manuel_eski") or ek.parselleri_coz(p["parsel_no"]))
+                eski = list(p.get("_manuel_eski", []))
             else:
                 eski = ek.parselleri_coz(ap)
                 for x in ek.parselleri_coz(p["parsel_no"]):
