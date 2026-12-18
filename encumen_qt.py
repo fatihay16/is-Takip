@@ -2719,10 +2719,12 @@ class AnaPencere(QtWidgets.QMainWindow):
                 finally:
                     con.close()
 
-            if satir:
+            if satir and not k.get("manuel_duzeltme"):
                 ilgili = [ps.parsel_kimligi(a, p) for a, p in (k.get("eski") or [])]
                 ps.Detay(self, satir, ilgili=ilgili).exec()
                 return
+            # Elle düzeltilmiş Fen kaydı varsa ham TKGM hareket penceresini açma;
+            # aşağıdaki Fen detay penceresi düzeltilmiş eski/yeni listelerinden grafik kurar.
         except Exception as ex:
             # Tam TKGM kaydı yoksa veya eski bir Fen girdisiyse mevcut Fen detayını açmaya devam et.
             try:
