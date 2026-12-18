@@ -749,10 +749,13 @@ class PasifListe(QtWidgets.QDialog):
         self.tv.setRowCount(0)
         self.kayitlar = {}
         for _, wid, p, mh, ap, jonay, yeni_metin in satirlar:
-            eski = ek.parselleri_coz(ap)
-            for x in ek.parselleri_coz(p["parsel_no"]):
-                if x not in eski:
-                    eski.append(x)
+            if p.get("manuel_duzeltme"):
+                eski = list(p.get("_manuel_eski") or ek.parselleri_coz(p["parsel_no"]))
+            else:
+                eski = ek.parselleri_coz(ap)
+                for x in ek.parselleri_coz(p["parsel_no"]):
+                    if x not in eski:
+                        eski.append(x)
             eski_alan = p.get("alan_eski") or ""
             yeni_alan = p.get("alan_yeni") or ""
             fark = ""
