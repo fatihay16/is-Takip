@@ -370,7 +370,7 @@ def parsel_kontrol_oku(manuel_yansit=True):
         p["_manuel_eski"] = eski
         p["_manuel_yeni"] = yeni
         p["manuel_duzeltme"] = True
-        p["parsel_no"] = "; ".join(parsel_etiket(a, pr) for a, pr in eski)
+        # parsel_no ham TKGM sorgu kökü olarak korunur; düzeltilmiş eski liste _manuel_eski'de tutulur.
         p["yeni"] = "; ".join(parsel_etiket(a, pr) for a, pr in yeni)
         p["nihai"] = p["yeni"]
         p["islem_turu"] = tur or p.get("islem_turu", "")
