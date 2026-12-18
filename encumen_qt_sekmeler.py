@@ -1052,7 +1052,11 @@ class FenIslemDialog(QtWidgets.QDialog):
         else:
             ek.fen_kayit_ekle(mah, tur, tarih, eski, yeni, "Elle", None, aciklama)
         ek.q("INSERT OR IGNORE INTO liste VALUES ('mahalle',?)", (mah,))
-        if any(self.app.fen.son):
+        # Elle düzeltilen Fen kaydı ana liste, grafikler ve pasif parsel görünümüne de yansısın.
+        # load() sonrasında Fen sekmesi açıksa kendisi yeniden sorgulanır.
+        if hasattr(self.app, "load"):
+            self.app.load()
+        elif any(self.app.fen.son):
             self.app.fen.ara()
         self.accept()
 
