@@ -1,0 +1,77 @@
+name: Windows ONEDIR EXE
+
+on:
+  push:
+    branches:
+      - feature/parsel-sorgu-chrome-bridge
+    paths:
+      - '**.py'
+      - 'requirements.txt'
+      - 'encumen.ico'
+      - '.github/workflows/windows-onedir.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bagimliliklari kur
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: ONEDIR EXE olustur
+        shell: pwsh
+        run: |
+          $args = @(
+            '--noconfirm', '--clean', '--onedir', '--windowed',
+            '--name', 'ImarUygulamalari',
+            '--distpath', 'dist', '--workpath', 'build',
+            '--specpath', 'buildspec', '--paths', '.',
+            '--hidden-import', 'encumen_qt_pencereler',
+            '--hidden-import', 'encumen_qt_sekmeler',
+            '--hidden-import', 'encumen_tema',
+            '--hidden-import', 'v11_gorsel',
+            '--hidden-import', 'v11_ikonlar',
+            '--hidden-import', 'v3_anasayfa',
+            '--hidden-import', 'encumen_kayit',
+            '--hidden-import', 'parsel_baslat',
+            '--hidden-import', 'parsel_sorgu_modulu',
+            '--hidden-import', 'tkgm_kopru',
+            '--hidden-import', 'tkgm_kopru.kopru',
+            '--hidden-import', 'ebys_ustyazi'
+          )
+          if (Test-Path 'encumen.ico') {
+            $args += @('--icon', 'encumen.ico', '--add-data', 'encumen.ico;.')
+          }
+          $args += 'encumen_qt.py'
+          python -m PyInstaller @args
+          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
+
+      - name: Dagitim paketini hazirla
+        shell: pwsh
+        run: |
+          Copy-Item 'requirements.txt' 'dist/ImarUygulamalari/requirements.txt'
+          if (Test-Path 'imar_kayitlari.db') { Copy-Item 'imar_kayitlari.db' 'dist/ImarUygulamalari/' }
+          if (Test-Path 'parsel_kayitlari.db') { Copy-Item 'parsel_kayitlari.db' 'dist/ImarUygulamalari/' }
+          if (Test-Path 'Sonuclar') { Copy-Item 'Sonuclar' 'dist/ImarUygulamalari/' -Recurse }
+          if (Test-Path 'yedekler') { Copy-Item 'yedekler' 'dist/ImarUygulamalari/' -Recurse }
+          Compress-Archive -Path 'dist/ImarUygulamalari' -DestinationPath 'ImarUygulamalari-ONEDIR.zip' -Force
+
+      - name: EXE paketini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImarUygulamalari-ONEDIR
+          path: ImarUygulamalari-ONEDIR.zip
+          if-no-files-found: error
+          retention-days: 14
