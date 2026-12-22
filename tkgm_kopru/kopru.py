@@ -128,6 +128,27 @@ class TkgmKopru:
             raise RuntimeError(result.get("error", "TKGM sorgusu başarısız."))
         return result.get("data", result)
 
+    def api_get(self, endpoint: str) -> dict[str, Any]:
+        """TKGM idari birim listelerini açık Chrome oturumundaki Bearer ile alır."""
+        endpoint = str(endpoint or "").lstrip("/")
+        if not endpoint.lower().startswith("idariyapi/"):
+            raise ValueError("Yalnız TKGM idari birim listelerine izin verilir.")
+        job_id = str(uuid.uuid4())
+        waiter = {"event": threading.Event(), "result": None}
+        with _lock:
+            _waiters[job_id] = waiter
+        _jobs.put({"jobId": job_id, "action": "api_get", "endpoint": endpoint})
+        if not waiter["event"].wait(self.timeout):
+            with _lock:
+                _waiters.pop(job_id, None)
+            raise TimeoutError("TKGM il/ilçe/mahalle listesi için Chrome oturumu yanıt vermedi. TKGM sekmesini ve eklentiyi kontrol edin.")
+        result = waiter["result"]
+        if not isinstance(result, dict):
+            raise RuntimeError("Eklentiden geçersiz idari liste yanıtı alındı.")
+        if not result.get("ok"):
+            raise RuntimeError(result.get("error", "TKGM idari liste isteği başarısız."))
+        return result.get("data", result)
+
     def sorgula_async(
         self,
         mahalle_id: int | str,
