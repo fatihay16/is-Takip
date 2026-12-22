@@ -699,20 +699,45 @@ def mahalle_adi_ve_id(item):
     return ad, (str(kod) if kod else "")
 
 
+# İş Takip mahalle yazımlarında görülen güvenli ad varyantları.
+# Bunlar yalnızca aynı resmi mahalle adına giden, açıkça tanımlı yazım farklarıdır.
+_MAHALLE_AD_ES_ANLAMLILAR = {
+    "hamidiye koy": "hamidiyekoyu",
+    "hamidiye koyu": "hamidiyekoyu",
+    "hamidiyekoy": "hamidiyekoyu",
+    "hamidiyekoyu": "hamidiyekoyu",
+}
+
+def _mahalle_esleme_anahtari(ad):
+    n = norm_mahalle(ad)
+    return _MAHALLE_AD_ES_ANANLAMLILAR.get(n, n) if False else _MAHALLE_AD_ES_ANLAMLILAR.get(n, n)
+
 def mahalle_esle(kaynak_mahalle, mahalleler, hafiza=None):
-    """('tamam', resmi_ad, mahalle_id) | ('belirsiz'|'yok', None, None). Parça eşleşmesi YOK: yanlış mahalleye sorgu atılmaz."""
+    """Önce tam ad, sonra yalnız tekil ve güvenli yazım varyantı eşleşmesi.
+    Belirsiz durumda asla yanlış mahalle ID'si seçilmez."""
     anahtar = norm_mahalle(kaynak_mahalle)
     if hafiza and anahtar in hafiza:
         ad, mid = hafiza[anahtar]
         return "tamam", ad, str(mid)
-    bulunan = []
-    for item in mahalleler:
+
+    tam = []
+    varyant = []
+    for item in mahalleler or []:
         ad, kod = mahalle_adi_ve_id(item)
-        if ad and kod and norm_mahalle(ad) == anahtar:
-            bulunan.append((ad, kod))
-    if len({k for _, k in bulunan}) == 1:
-        return "tamam", bulunan[0][0], bulunan[0][1]
-    return ("belirsiz" if bulunan else "yok"), None, None
+        if not ad or not kod:
+            continue
+        resmi = norm_mahalle(ad)
+        if resmi == anahtar:
+            tam.append((ad, kod))
+        elif _mahalle_esleme_anahtari(resmi) == _mahalle_esleme_anahtari(anahtar):
+            varyant.append((ad, kod))
+
+    adaylar = tam or varyant
+    tekil = {(ad, kod) for ad, kod in adaylar}
+    if len({kod for _, kod in tekil}) == 1:
+        ad, kod = sorted(tekil, key=lambda x: x[0])[0]
+        return "tamam", ad, kod
+    return ("belirsiz" if tekil else "yok"), None, None
 
 
 def mahalle_listesi_getir(il, ilce):
@@ -4385,12 +4410,8 @@ class App(QMainWindow):
             if not sessiz:
                 hata_kutusu(self, "TKGM listesi alınamadı", hata)
             return
-        if sonuc["eslesmeyen"] and not sessiz:
-            secilen = self.mahalle_eslestir_sor(sorted(sonuc["eslesmeyen"]), mahalleler)
-            if secilen:
-                for ad, (tkgm_ad, mid) in secilen.items():
-                    esleme_kaydet(il, ilce, ad, tkgm_ad, mid)
-                sonuc = aktarim_hazirla(self.kaynak, il, ilce, mahalleler, esleme_hafizasi(il, ilce))
+        # İş Takip aktarımında kullanıcıya mahalle eşleştirme penceresi açılmaz.
+        # Tam ve tekil eşleşmeler otomatik yapılır; belirsiz mahalle yanlış ID ile sorgulanmaz.
         mevcut = {norm_anahtar(r): r for r in self.rows}  # tek geçişte dizinlenir (eskiden her iş için tüm liste taranıyordu)
         yeni_satirlar, guncellenen, baglar = [], [], []
         for s in sonuc["satirlar"]:
@@ -4441,7 +4462,7 @@ class App(QMainWindow):
         if sonuc["hatali"]:
             mesaj.append("Okunamayan kayıtlar: " + "; ".join(sonuc["hatali"][:10]))
         self.status.set("İş listesinden aktarım: " + " | ".join(mesaj[:2]) + (
-            " | Eşleşmeyen mahalle var: 'İş listesinden aktar' ile eşleştirin." if sonuc["eslesmeyen"] and sessiz else ""))
+            " | Bazı mahalleler güvenli biçimde eşleşmedi; yanlış ID ile sorgulanmadı." if sonuc["eslesmeyen"] else ""))
         if not sessiz:
             bilgi(self, "İş listesinden aktarım", "\n\n".join(mesaj))
 
