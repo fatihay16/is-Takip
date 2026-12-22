@@ -710,7 +710,7 @@ _MAHALLE_AD_ES_ANLAMLILAR = {
 
 def _mahalle_esleme_anahtari(ad):
     n = norm_mahalle(ad)
-    return _MAHALLE_AD_ES_ANANLAMLILAR.get(n, n) if False else _MAHALLE_AD_ES_ANLAMLILAR.get(n, n)
+    return _MAHALLE_AD_ES_ANLAMLILAR.get(n, n)
 
 def mahalle_esle(kaynak_mahalle, mahalleler, hafiza=None):
     """Önce tam ad, sonra yalnız tekil ve güvenli yazım varyantı eşleşmesi.
