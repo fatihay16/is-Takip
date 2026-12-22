@@ -70,11 +70,8 @@ echo.
 echo [4/5] ONEDIR EXE derleniyor...
 set "PYI_ARGS=--noconfirm --clean --onedir --windowed --name ImarUygulamalari --distpath dist --workpath build --specpath buildspec --paths . --hidden-import encumen_qt_pencereler --hidden-import encumen_qt_sekmeler --hidden-import encumen_tema --hidden-import v11_gorsel --hidden-import v11_ikonlar --hidden-import v3_anasayfa --hidden-import encumen_kayit --hidden-import parsel_baslat --hidden-import parsel_sorgu_modulu --hidden-import tkgm_kopru --hidden-import tkgm_kopru.kopru --hidden-import ebys_ustyazi"
 
-if exist encumen.ico (
-    %PY% -m PyInstaller %PYI_ARGS% --icon "%CD%\encumen.ico" encumen_qt.py
-) else (
-    %PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
-)
+rem Simge parametresi kapatildi; eksik veya yanlis ikon yolu derlemeyi durduramaz.
+%PY% -m PyInstaller %PYI_ARGS% encumen_qt.py
 if errorlevel 1 goto :fail
 
 echo.
