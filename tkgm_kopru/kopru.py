@@ -102,6 +102,24 @@ class TkgmKopru:
         self.timeout = timeout
         _start_server()
 
+    def hazirla(self) -> dict[str, Any]:
+        """Chrome eklentisini TKGM oturumu için otomatik hazırlar."""
+        _start_server()
+        job_id = str(uuid.uuid4())
+        waiter = {"event": threading.Event(), "result": None}
+        with _lock:
+            _waiters[job_id] = waiter
+        _jobs.put({"jobId": job_id, "action": "prepare"})
+        if not waiter["event"].wait(40.0):
+            with _lock:
+                _waiters.pop(job_id, None)
+            raise TimeoutError("Chrome eklentisi hazırlık isteğine yanıt vermedi. Eklentinin etkin olduğundan emin olun.")
+        result = waiter["result"]
+        if not isinstance(result, dict) or not result.get("ok"):
+            detail = result.get("error", "TKGM oturumu hazır değil.") if isinstance(result, dict) else "Eklentiden geçersiz yanıt alındı."
+            raise RuntimeError(detail)
+        return result.get("data", result)
+
     def sorgula(self, mahalle_id: int | str, ada: int | str | None, parsel: int | str) -> dict[str, Any]:
         _start_server()
         job_id = str(uuid.uuid4())
