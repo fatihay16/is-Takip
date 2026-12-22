@@ -45,7 +45,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 DATA_DIR = APP_DIR / "Sonuclar"
 DB_PATH = APP_DIR / "parsel_kayitlari.db"
-API = "https://cbsapi.tkgm.gov.tr/megsiswebapi.v3.1/api"
+API = "https://cbsapi.tkgm.gov.tr/megsiswebapi.v8.1/api"
 WEB = "https://parselsorgu.tkgm.gov.tr/"
 HEADERS = {
     "Accept": "application/json",
@@ -153,18 +153,20 @@ def get_json(url, say=True):
             raise LimitHatasi(f"Günlük üst sınıra ({limit_degeri()} istek) ulaşıldı. Yarın devam edin ya da sınırı artırın.")
         sayac_artir()
 
-    # Yalnız /parsel/{mahalleId}/{ada}/{parsel} isteği eklentiye gider.
-    # İl/ilçe/mahalle listeleri mevcut, önbellekli HTTP akışını korur.
     yol = urlsplit(url).path.rstrip("/")
     parcalar = yol.split("/")
-    if len(parcalar) >= 5 and parcalar[-4] == "parsel":
-        _, mahalle_id, ada, parsel = parcalar[-4:]
-        try:
+    try:
+        # Parsel sorgusu ve idari birim listeleri aynı açık Chrome TKGM oturumunu kullanır.
+        if len(parcalar) >= 5 and parcalar[-4] == "parsel":
+            _, mahalle_id, ada, parsel = parcalar[-4:]
             return _tkgm_kopru().sorgula(mahalle_id, ada, parsel)
-        except TimeoutError as exc:
-            raise ErisimHatasi(str(exc)) from exc
-        except Exception as exc:
-            raise ErisimHatasi(f"Chrome TKGM köprüsü: {exc}") from exc
+        if "/api/idariYapi/" in yol or "/api/idariyapi/" in yol:
+            endpoint = yol.split("/api/", 1)[1]
+            return _tkgm_kopru().api_get(endpoint)
+    except TimeoutError as exc:
+        raise ErisimHatasi(str(exc)) from exc
+    except Exception as exc:
+        raise ErisimHatasi(f"Chrome TKGM köprüsü: {exc}") from exc
 
     r = requests.get(url, headers=HEADERS, timeout=(6, TIMEOUT))
     if r.status_code == 403:
