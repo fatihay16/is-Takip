@@ -25,6 +25,17 @@ except Exception:
     _et = None
 
 import requests
+from urllib.parse import urlsplit
+from tkgm_kopru import TkgmKopru
+
+# Chrome eklentisi üzerinden kimlik doğrulamalı TKGM bağlantısı.
+_TKGM_KOPRU = None
+
+def _tkgm_kopru():
+    global _TKGM_KOPRU
+    if _TKGM_KOPRU is None:
+        _TKGM_KOPRU = TkgmKopru(timeout=120.0)
+    return _TKGM_KOPRU
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 
@@ -139,6 +150,21 @@ def get_json(url, say=True):
         if sayac_oku() >= limit_degeri():
             raise LimitHatasi(f"Günlük üst sınıra ({limit_degeri()} istek) ulaşıldı. Yarın devam edin ya da sınırı artırın.")
         sayac_artir()
+    # Parsel ve idari birim isteklerini açık Chrome TKGM oturumundaki eklenti üzerinden gönder.
+    yol = urlsplit(url).path.rstrip("/")
+    parcalar = yol.split("/")
+    try:
+        if len(parcalar) >= 5 and parcalar[-4] == "parsel":
+            _, mahalle_id, ada, parsel = parcalar[-4:]
+            return _tkgm_kopru().sorgula(mahalle_id, ada, parsel)
+        if "/api/idariYapi/" in yol or "/api/idariyapi/" in yol:
+            endpoint = yol.split("/api/", 1)[1]
+            return _tkgm_kopru().api_get(endpoint)
+    except TimeoutError as exc:
+        raise ErisimHatasi(str(exc)) from exc
+    except Exception as exc:
+        raise ErisimHatasi(f"Chrome TKGM köprüsü: {exc}") from exc
+
     r = requests.get(url, headers=HEADERS, timeout=(6, TIMEOUT))  # bağlanamazsa 6 sn'de vazgeç
     if r.status_code == 403:
         raise ErisimHatasi("TKGM erişimi 403 ile reddetti (erişim/limit kısıtı). Bir süre sonra yeniden deneyin.")
@@ -3809,6 +3835,7 @@ class App(QMainWindow):
             kutu_metin = kutu.lineEdit() if isinstance(kutu, QComboBox) else kutu
             kutu_metin.textChanged.connect(lambda _t, k=alan, v=kutu: ayar_yaz("secim_" + k, v.get()))
         QTimer.singleShot(50, self.illeri_yukle)
+        QTimer.singleShot(250, self.tkgm_baglantisini_hazirla)
         if self.kaynak:  # açık işler ARKA PLANDA parsel listesine işlenir; pencere beklemeden açılır
             QTimer.singleShot(100, lambda: self.is_listesinden_aktar(sessiz=True))
         self.status.set(f"Pencere {time.perf_counter() - t0:.1f} sn'de açıldı."
@@ -4205,6 +4232,21 @@ class App(QMainWindow):
             if isinstance(kaynak_indeks, int):
                 secilen[kaynak_indeks] = None
         return sorted(secilen)
+
+    def tkgm_baglantisini_hazirla(self):
+        """Modül açılır açılmaz Chrome eklentisini ve TKGM oturumunu hazırlar."""
+        if self._kapaniyor:
+            return
+        self.status.set("TKGM bağlantısı hazırlanıyor; Chrome oturumu kontrol ediliyor...")
+        def isci():
+            try:
+                _tkgm_kopru().hazirla()
+                mesaj = "TKGM bağlantısı hazır. Parsel sorgularını başlatabilirsiniz."
+            except Exception as exc:
+                mesaj = f"TKGM bağlantısı henüz hazır değil: {exc}"
+            if not self._kapaniyor:
+                self._durum_sig.emit(mesaj)
+        self._arka_plan(isci)
 
     def closeEvent(self, olay):
         self._kapaniyor = True
