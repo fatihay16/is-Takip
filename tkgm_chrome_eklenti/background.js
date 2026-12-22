@@ -28,8 +28,8 @@ async function deliver(job) {
 
   // İl, ilçe ve mahalle listeleri de aynı doğrulanmış oturumla alınır.
   if (job.action === "api_get") {
-    const endpoint = String(job.endpoint || "").replace(/^\\/+/, "");
-    if (!/^idariYapi\\/[A-Za-z0-9_/-]+$/i.test(endpoint)) {
+    const endpoint = String(job.endpoint || "").replace(/^\/+/, "");
+    if (!/^idariYapi\/[A-Za-z0-9_/-]+$/i.test(endpoint)) {
       await finish(job.jobId, { ok: false, error: "İzin verilmeyen TKGM liste adresi." });
       return;
     }
