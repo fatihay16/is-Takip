@@ -4400,6 +4400,7 @@ class App(QMainWindow):
         QTimer.singleShot(50, self.illeri_yukle)
         if self.kaynak:  # açık işler ARKA PLANDA parsel listesine işlenir; pencere beklemeden açılır
             QTimer.singleShot(100, lambda: self.is_listesinden_aktar(sessiz=True))
+        QTimer.singleShot(250, self.tkgm_baglantisini_hazirla)
         self.status.set(f"Pencere {time.perf_counter() - t0:.1f} sn'de açıldı."
                         + (" Açık işler arka planda aktarılıyor..." if self.kaynak else ""))
         _ACIK_PENCERELER.add(self)
@@ -4794,6 +4795,21 @@ class App(QMainWindow):
             if isinstance(kaynak_indeks, int):
                 secilen[kaynak_indeks] = None
         return sorted(secilen)
+
+    def tkgm_baglantisini_hazirla(self):
+        """Modül açılır açılmaz Chrome eklentisini ve TKGM oturumunu hazırlar."""
+        if self._kapaniyor:
+            return
+        self.status.set("TKGM bağlantısı hazırlanıyor; Chrome oturumu kontrol ediliyor...")
+        def isci():
+            try:
+                _tkgm_kopru().hazirla()
+                mesaj = "TKGM bağlantısı hazır. Parsel sorgularını başlatabilirsiniz."
+            except Exception as exc:
+                mesaj = f"TKGM bağlantısı henüz hazır değil: {exc}"
+            if not self._kapaniyor:
+                self._durum_sig.emit(mesaj)
+        self._arka_plan(isci)
 
     def closeEvent(self, olay):
         self._kapaniyor = True
