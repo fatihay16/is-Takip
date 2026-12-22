@@ -59,7 +59,7 @@ jobs:
             '--hidden-import', 'ebys_ustyazi'
           )
           if (Test-Path 'encumen.ico') {
-            $args += @('--icon', 'encumen.ico', '--add-data', 'encumen.ico;.')
+            $args += @('--icon', 'encumen.ico')
           }
           python -m PyInstaller @args encumen_qt.py
           if ($LASTEXITCODE -ne 0) { throw 'PyInstaller derlemesi basarisiz.' }
