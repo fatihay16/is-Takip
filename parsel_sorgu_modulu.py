@@ -1449,7 +1449,7 @@ def takip_sonuc_yaz(takip_db_yolu, work_id, row):
         alan_azalma_yeni = bool(yalniz_yola_terk and eski_sayi is not None and yeni_sayi is not None
                                 and yeni_sayi < eski_sayi)
         if alan_azalma_yeni:
-            alan_eski = (onceki[4] or onceki[2]) if alan_azaldi else onceki[2]
+            alan_eski = (onceki[3] or onceki[2]) if alan_azaldi else onceki[2]
             alan_yeni = o["alan"]
             alan_azaldi = 1
         elif not alan_azaldi:
