@@ -514,11 +514,14 @@ def fen_senkronla():
     for wid in list(mevcut):
         if mevcut[wid][2]:
             continue  # elle düzenlenmiş
-        if wid not in pk or pk[wid]["durum"] != "Pasif" or wid not in isler:  # sonuç artık geçerli değil / iş silindi
+        p = pk.get(wid) or {}
+        izlenen = p.get("durum") == "Pasif" or bool(p.get("alan_azaldi"))
+        if wid not in pk or not izlenen or wid not in isler:  # sonuç artık geçerli değil / iş silindi
             fen_sil_kayit(mevcut.pop(wid)[0])
             n += 1
     for wid, p in pk.items():
-        if p["durum"] != "Pasif" or wid not in isler:
+        # Yola Terk alan azalması, TKGM durumu Aktif kalsa da Fen Klasörü'nde izlenir.
+        if (p.get("durum") != "Pasif" and not p.get("alan_azaldi")) or wid not in isler:
             continue
         if wid in mevcut and mevcut[wid][2]:
             continue
@@ -1628,14 +1631,15 @@ class PasifListe(tk.Toplevel):
         ttk.Button(ust, text="Yenile", command=s.yukle).pack(side="left", padx=4)
         s.say = ttk.Label(ust, text="", foreground=SOLUK)
         s.say.pack(side="right")
-        ttk.Label(s, foreground=SOLUK, text="Parsel Sorgu'da pasif çıkan parseller. Satıra çift tıklayınca hareket listesi (özet, tablo, grafik) açılır. "
-                  "İş 'Tescillendi' yapılınca onay uyarısı kendiliğinden kalkar; kayıt burada ve Fen Klasörü'nde durur.").pack(anchor="w", padx=14)
+        ttk.Label(s, foreground=SOLUK, text="Pasif parseller ve Yola Terk işleminde alanı azalan parseller. Önceki/yeni alan ve azalma miktarı gösterilir. "
+                  "Onaylandığında ilgili iş 'Tescillendi' yapılır; kayıt Fen Klasörü'nde de izlenir.").pack(anchor="w", padx=14)
         kap = ttk.Frame(s)
         kap.pack(fill="both", expand=True, padx=12, pady=8)
-        cols = ("onay", "mahalle", "parsel", "alan", "nitelik", "yeni", "islem", "is", "isdurum", "kontrol")
+        cols = ("onay", "mahalle", "parsel", "alan", "alan_eski", "alan_yeni", "azalma", "nitelik", "yeni", "islem", "is", "isdurum", "kontrol")
         s.tv = ttk.Treeview(kap, columns=cols, show="headings", selectmode="extended")
-        for c, ad, w in (("onay", "Onay", 90), ("mahalle", "Mahalle", 130), ("parsel", "Sorgulanan parsel", 120), ("alan", "Alan (m²)", 90),
-                         ("nitelik", "Nitelik", 120), ("yeni", "Yeni (aktif) parseller", 220), ("islem", "İşlem", 170),
+        for c, ad, w in (("onay", "Onay", 90), ("mahalle", "Mahalle", 130), ("parsel", "Sorgulanan parsel", 120), ("alan", "Güncel alan", 90),
+                         ("alan_eski", "Önceki alan", 100), ("alan_yeni", "Yeni alan", 100), ("azalma", "Azalma", 90),
+                         ("nitelik", "Nitelik", 120), ("yeni", "Yeni (aktif) parseller", 190), ("islem", "İşlem", 170),
                          ("is", "İş no", 60), ("isdurum", "İş durumu", 130), ("kontrol", "Son kontrol", 120)):
             s.tv.heading(c, text=ad)
             s.tv.column(c, width=w, anchor="w")
@@ -1653,11 +1657,13 @@ class PasifListe(tk.Toplevel):
         aranan = tr_lower(s.ara.get().strip())
         satirlar = []
         for wid, p in pk.items():
-            if p["durum"] != "Pasif" or (s.sadece.get() and not p["onay"]):
+            alan_azaldi = bool(p.get("alan_azaldi"))
+            if (p["durum"] != "Pasif" and not alan_azaldi) or (s.sadece.get() and not p["onay"]):
                 continue
             mh, ap, jonay = isler.get(wid, ("", "", ""))
             yeni_metin = p["nihai"] or p["yeni"] or ""
-            if aranan and aranan not in tr_lower(" ".join([mh or "", ap or "", p["parsel_no"] or "", yeni_metin, p["nitelik"] or ""])):
+            if aranan and aranan not in tr_lower(" ".join([mh or "", ap or "", p["parsel_no"] or "", yeni_metin, p["nitelik"] or "",
+                                                            p.get("alan_eski") or "", p.get("alan_yeni") or ""])):
                 continue
             satirlar.append((tarih_oku(p["islem_tarihi"]) or datetime.date.min, wid, p, mh, ap, jonay, yeni_metin))
         satirlar.sort(key=lambda x: (x[0], x[1]), reverse=True)
@@ -1670,15 +1676,39 @@ class PasifListe(tk.Toplevel):
                 if x not in eski:
                     eski.append(x)
             iid = str(wid)
+            alan_eski = p.get("alan_eski") or ""
+            alan_yeni = p.get("alan_yeni") or ""
+            fark = ""
+            if alan_eski and alan_yeni:
+                def alan_sayi(v):
+                    t = re.sub(r"[^0-9,.-]", "", str(v or "")).strip()
+                    if "," in t and "." in t:
+                        t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+                    elif "," in t:
+                        t = t.replace(".", "").replace(",", ".")
+                    elif t.count(".") > 1:
+                        z = t.split(".")
+                        t = "".join(z[:-1]) + "." + z[-1]
+                    try:
+                        return float(t)
+                    except (TypeError, ValueError):
+                        return None
+                e, y = alan_sayi(alan_eski), alan_sayi(alan_yeni)
+                if e is not None and y is not None:
+                    fark = f"{e-y:,.2f} m²".replace(",", "X").replace(".", ",").replace("X", ".")
             s.kayitlar[iid] = {"mahalle": mh or "", "tur": p["islem_turu"], "tarih": p["islem_tarihi"], "aciklama": p["aciklama"],
-                               "alan": p["alan"], "nitelik": p["nitelik"], "eski": eski, "yeni": parselleri_coz(yeni_metin),
-                               "zincir": p["zincir"], "durum": "Pasif", "kaynak": "TKGM", "work_id": wid, "parsel_no": p["parsel_no"]}
+                               "alan": p["alan"], "alan_eski": alan_eski, "alan_yeni": alan_yeni, "alan_farki": fark,
+                               "alan_azaldi": bool(p.get("alan_azaldi")), "nitelik": p["nitelik"], "eski": eski, "yeni": parselleri_coz(yeni_metin),
+                               "zincir": p["zincir"], "durum": "Alan Azaldı" if p.get("alan_azaldi") else "Pasif",
+                               "kaynak": "TKGM", "work_id": wid, "parsel_no": p["parsel_no"]}
             s.tv.insert("", "end", iid=iid, tags=("bek",) if p["onay"] else (), values=(
                 "⚠ Bekliyor" if p["onay"] else "Onaylandı", mh or "(iş silinmiş)", no_etiket(p["parsel_no"]), p["alan"] or "–",
-                p["nitelik"] or "–", yeni_metin.replace("; ", ", ") or "–", f"{p['islem_turu']} {p['islem_tarihi']}".strip() or "–",
-                f"#{wid}", jonay or "–", (p["son_kontrol"] or "").replace("T", " ")[:16]))
+                alan_eski or "–", alan_yeni or "–", fark or "–", p["nitelik"] or "–", yeni_metin.replace("; ", ", ") or "–",
+                f"{p['islem_turu']} {p['islem_tarihi']}".strip() or "–", f"#{wid}", jonay or "–",
+                (p["son_kontrol"] or "").replace("T", " ")[:16]))
         bek = sum(1 for _, _, p, *_ in satirlar if p["onay"])
-        s.say.config(text=f"{len(satirlar)} pasif parsel · {bek} onay bekliyor")
+        alan_say = sum(1 for _, _, p, *_ in satirlar if p.get("alan_azaldi"))
+        s.say.config(text=f"{len(satirlar)} kayıt · {bek} onay bekliyor · {alan_say} alan azalması")
 
     def onayla(s):
         sec = [int(i) for i in s.tv.selection()]
@@ -3210,10 +3240,15 @@ class App:
         s.load_gecikmeli(700)  # birçok sonuç art arda gelir: tabloyu tek seferde yenile
 
     def parsel_onay_kaldir(s, ids):
+        """Onaylanan pasif parsel/Yola Terk alan azalması kaydını kapatır."""
         n = 0
         for i in ids:
-            if (s.pk.get(i) or {}).get("onay"):
+            p = s.pk.get(i) or {}
+            if p.get("onay"):
                 q("UPDATE parsel_kontrol SET onay_bekliyor=0 WHERE work_id=?", (i,))
+                if p.get("alan_azaldi"):
+                    q("UPDATE kayit SET onay='Tescillendi', durum_tarihi=? WHERE id=?",
+                      (bugun_str(), i))
                 n += 1
         s.load()
         return n
